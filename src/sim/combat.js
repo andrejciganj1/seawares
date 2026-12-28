@@ -1,4 +1,4 @@
-import { RELOAD, BALL_V, BALL_LIFE, G } from '../config.js';
+import { RELOAD, BALL_V, BALL_LIFE, G, HULLS } from '../config.js';
 import { clamp, angDiff, dist } from '../util.js';
 import { balls, parts, crates, state, player, shipLen } from '../state.js';
 import { audio } from '../audio.js';
@@ -13,6 +13,10 @@ import { toast } from '../ui/toast.js';
 export function fire(s, side) {
   const key = side < 0 ? 'rl' : 'rr';
   if (s[key] > 0) return false;
+  if (!s.cannons) {
+    if (s === player && state.ammoWarnT <= 0) { toast('This boat has no guns.'); state.ammoWarnT = 3; }
+    return false;
+  }
   let n = Math.max(1, s.cannons >> 1);
   if (s === player) {
     if (state.ammo <= 0) {
@@ -44,7 +48,7 @@ export function tryFire(s, t) {
 }
 export function hostile(a, b) {
   if (a === b || b.dead) return false;
-  if (a.kind === 'raider') return b.kind !== 'raider';
+  if (a.kind === 'raider') return b.kind !== 'raider' && !(b === player && HULLS[state.ship].open); // a small boat is not worth the trouble
   // Wardens leave a named captain to whoever took the bounty
   if (a.kind === 'warden') return (b.kind === 'raider' && !b.captain) || (b === player && (state.notoriety >= 40 || smuggling()));
   if (a.kind === 'trader') return a.enemy === b && a.enemyT > 0;

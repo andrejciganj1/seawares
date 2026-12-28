@@ -13,6 +13,7 @@ import { updateBoats, hitBoat } from './fishing.js';
 import { updateBatteries } from './battery.js';
 import { updateQuests } from './quests.js';
 import { damage } from './combat.js';
+import { updateMutiny } from './mutiny.js';
 import { updateMorale, loseSailors, newCrew, drink, quench } from './morale.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
@@ -53,6 +54,7 @@ export function update(dt) {
   state.squallWarnT -= dt;
   updateStorms(dt);
   updateMorale(dt);
+  updateMutiny(dt);
 
   // player
   if (player.dead) {
@@ -88,7 +90,7 @@ export function update(dt) {
       if (state.squallT >= 2.8) { state.squallT = 0; damage(player, null, 2); }
     } else state.squallT = 0;
     // Crew consumes food & water while at sea
-    const mouths = player.crew * HULLS.sloop.crew / HULLS[state.ship].crew; // bigger ships carry bigger barrels
+    const mouths = player.crew * Math.min(3, HULLS.sloop.crew / HULLS[state.ship].crew); // bigger ships carry bigger barrels, and a few sailors eat little
     state.food = Math.max(0, state.food - mouths * 0.010 * dt);
     quench(mouths * 0.014 * dt);
     if ((state.food < FOOD_CAP * 0.15 || drink() < WATER_CAP * 0.15) && state.lowProvWarnT <= 0) {

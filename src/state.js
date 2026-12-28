@@ -7,9 +7,9 @@ export const state = {
   paused: false,
   windA: 0,
   time: 0,
-  gold: 250,
-  hold: 30,
-  ship: 'sloop', // which of HULLS the player sails
+  gold: 100,
+  hold: 8,
+  ship: 'skiff', // which of HULLS the player sails
   notoriety: 0,
   docked: -1,
   lastPort: 0,
@@ -47,6 +47,7 @@ export const state = {
   sick: 0, // sailors too ill to work
   sickT: 0, // towards the next one falling ill (above 0) or recovering (below)
   owed: 0, // wages the crew has not been paid
+  mutinyT: 0, // seconds a mutiny has been brewing
   payT: 0, // seconds at sea since the last pay day
   foodAge: 0, // seconds at sea, on average, of the food in the barrels
   musician: null, // the member of the crew who plays, if any

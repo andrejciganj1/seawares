@@ -42,15 +42,18 @@ export const LUXURIES = [3, 5, 6, 7]; // Cloth, Tea, Spice, Pearls
 export const UPG_MAT = { hull: 1, cannons: 4, hold: 1, sails: 3 }; // Timber, Iron, Timber, Cloth
 
 export const KIND = {
-  player: { hp: 100, cannons: 4, speed: 58, len: 14, crew: 16, hull: '#7a4a26', sail: '#fff7e0' },
+  player: { hp: 40, cannons: 0, speed: 48, len: 8, crew: 2, hull: '#7a4a26', sail: '#fff7e0' },
   trader: { hp: 60, cannons: 2, speed: 48, len: 13, crew: 10, hull: '#8a5a33', sail: '#e6c98f' },
   raider: { hp: 70, cannons: 4, speed: 66, len: 14, crew: 14, hull: '#2a2222', sail: '#b3261e' },
   warden: { hp: 140, cannons: 8, speed: 70, len: 17, crew: 24, hull: '#34455e', sail: '#5aa0e6' },
 };
 // Ships the player can own. Refits from the shipwright (UPG) come on top and move along to the next ship.
 // `beam` widens the hull as seen from above, `masts` adds a third sail.
+// `open` boats have no deck: no guns, no refits, and nothing worth a raider's trouble.
 export const HULLS = {
-  sloop: { label: 'Sloop', cost: 0, hp: 100, cannons: 4, hold: 30, crew: 16, speed: 58, len: 14, beam: 1, masts: 2, about: 'The ship you set out with.' },
+  skiff: { label: 'Small boat', cost: 0, hp: 40, cannons: 0, hold: 8, crew: 2, speed: 48, len: 8, beam: 1.2, masts: 1, open: true, about: 'The boat you set out with.' },
+  smack: { label: 'Fishing boat', cost: 300, hp: 65, cannons: 2, hold: 16, crew: 5, speed: 52, len: 11, beam: 1.15, masts: 1, about: 'It smells, but it has a deck, two small guns and twice the room.' },
+  sloop: { label: 'Sloop', cost: 1000, hp: 100, cannons: 4, hold: 30, crew: 16, speed: 58, len: 14, beam: 1, masts: 2, about: 'A proper ship, quick and handy, with room for guns.' },
   brig: { label: 'Brig', cost: 2500, hp: 170, cannons: 6, hold: 60, crew: 22, speed: 63, len: 16.5, beam: 1, masts: 2, about: 'Faster, stronger and roomier all round.' },
   merchantman: { label: 'Merchantman', cost: 5500, hp: 210, cannons: 4, hold: 130, crew: 24, speed: 54, len: 18.5, beam: 1.18, masts: 3, about: 'A great belly for cargo, but slow and lightly armed.' },
   frigate: { label: 'Frigate', cost: 9000, hp: 280, cannons: 12, hold: 70, crew: 36, speed: 70, len: 20, beam: 0.94, masts: 3, about: 'Fast and heavily armed, a match for any warden.' },

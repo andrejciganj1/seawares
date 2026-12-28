@@ -202,7 +202,7 @@ const shipyard = {
     for (const s of [-1, 1]) k.box(s * 27, -3.4, -13.4, 43, 3.4, 0.9, STONE);
     for (let i = 0; i < 5; i++) { k.box(0, -2.7, -9 + i * 3, 6, 0.5, 0.5, OAK); for (const s of [-1, 1]) k.beam([s * 2.6, -2.4, -9 + i * 3], [s * 1.5, -0.6, -9 + i * 3], 0.34, OAK); }
     // The player's ship on its cradle: raw planks wherever the hull is holed, and scaffolding while there is work to do
-    r.mine.clear(); const big = 0.5 * 32 / ({ player: 32, brig: 37, frigate: 46, merchantman: 42 }[myShip()]) * (myShip() === 'player' ? 1 : 1.12), hull = new THREE.Mesh(shapeGeometry(myShip(), 0, 0), solid);
+    r.mine.clear(); const big = 0.5 * 32 / ({ skiff: 32, smack: 32, player: 32, brig: 37, frigate: 46, merchantman: 42 }[myShip()]) * (myShip() === 'player' ? 1 : 1.12), hull = new THREE.Mesh(shapeGeometry(myShip(), 0, 0), solid);
     hull.rotation.y = -Math.PI / 2 + 0.15; hull.scale.setScalar(big); hull.castShadow = hull.receiveShadow = true; hull.position.set(0, -0.9, -3.6); r.mine.add(hull);
     const holes = 10 - hullLeft();
     for (let i = 0; i < holes; i++) { const s = i % 2 ? 1 : -1, z = 2.6 - (i >> 1) * 2.1; k.box(s * (2.05 + (z < 0 ? 0.5 : 0)), -1.1 + (i % 3) * 0.28, z, 0.2, 0.5, 1.5, i % 3 ? [226, 184, 118] : [44, 32, 28], s * (z > 0 ? -0.35 : -0.06), s * -0.5); }

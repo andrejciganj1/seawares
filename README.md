@@ -14,7 +14,7 @@
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail.
 - A crew that needs food and water, sails faster when morale is high, and likes a musician aboard.
-- A ship you can repair and upgrade.
+- A small boat to start with, and bigger ships to earn. Treat the crew badly and they may take yours.
 
 ## How ports grow
 
@@ -67,16 +67,24 @@ Rum in the hold adds 12. The crew drinks it alongside the water, so the water la
 
 The *Sailors* table in a tavern shows what is moving morale and by how much.
 
+### Mutiny
+
+If morale falls to 12 or lower at sea, the crew starts to talk of mutiny, and you have 45 seconds to put it right: reach a port, where the clock stops, or lift morale above 20. Otherwise they take the ship, its refits, the cargo and all but 60 of your gold, and leave you alone in a small boat with some food and water. Your buildings in the ports remain yours, and the law forgets you, since it was looking for the ship.
+
 ## What to spend gold on
 
-**Bigger ships.** Major ports sell them, and take your old ship in part payment. Your crew, cargo and refits come along.
+**Bigger ships.** You set out in a small boat with 100 gold. Every lawful port sells fishing boats, towns also sell sloops, and major ports sell the rest. They take your old ship in part payment. Your crew, cargo and refits come along.
 
 | Ship | Gold | Hull | Cannons | Hold | Crew |
 |---|---|---|---|---|---|
-| Sloop | yours from the start | 100 | 4 | 30 | 16 |
+| Small boat | yours from the start | 40 | none | 8 | 2 |
+| Fishing boat | 300 | 65 | 2 | 16 | 5 |
+| Sloop | 1,000 | 100 | 4 | 30 | 16 |
 | Brig | 2,500 | 170 | 6 | 60 | 22 |
 | Merchantman | 5,500 | 210 | 4 | 130 | 24 |
 | Frigate | 9,000 | 280 | 12 | 70 | 36 |
+
+The small boat has no guns and cannot be refitted, but raiders do not think it worth the trouble.
 
 **Buildings.** In any lawful port, choose *Invest in the port*. What you pay for flies your gold pennant, helps the port grow, and stands even if the port declines.
 

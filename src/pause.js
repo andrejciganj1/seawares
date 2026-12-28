@@ -4,10 +4,13 @@ import { $ } from './util.js';
 
 const banner = $('paused'), btn = $('pause');
 
-export function setPaused(on) {
+const usual = banner.textContent;
+/** `news` replaces the usual words on the banner until the voyage goes on. */
+export function setPaused(on, news = usual) {
   if (state.docked >= 0) on = false; // time keeps passing in port
   state.paused = on;
   banner.style.display = on ? 'block' : 'none';
+  banner.textContent = news;
   btn.textContent = on ? 'Resume' : 'Pause';
   if (on) audio.updateAmbient(0, true, 0); // calm the wake and storm noise; update() restores it
 }

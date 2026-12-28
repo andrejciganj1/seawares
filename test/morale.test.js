@@ -10,15 +10,16 @@ const { RUM, CASK } = await import('../src/config.js');
 const M = await import('../src/sim/morale.js');
 const { fire, damage } = await import('../src/sim/combat.js');
 const { stepShip, resetShip } = await import('../src/sim/ships.js');
-const { buyFood, replaceFood } = await import('../src/trade.js');
+const { buyFood, replaceFood, fitOut } = await import('../src/trade.js');
 const { serialize, restore } = await import('../src/save.js');
 const { openPanel, closePanel, renderPortPanel } = await import('../src/ui/port.js');
 
 const host = lawfulPorts.find(i => M.musicianAt(i));
 const settle = seconds => { for (let i = 0; i < seconds * 10; i++) M.updateMorale(0.1); };
 beforeEach(() => {
-  Object.assign(state, { gold: 1000, docked: -1, food: 50, water: 50, cask: 0, ration: true, playerStorm: 0, morale: 50, musician: null, lastMusician: '', moraleWarned: false, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0, foodAge: 0, ammo: 20, quests: [], paused: false });
+  Object.assign(state, { ship: 'sloop', gold: 1000, docked: -1, food: 50, water: 50, cask: 0, ration: true, playerStorm: 0, morale: 50, musician: null, lastMusician: '', moraleWarned: false, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0, foodAge: 0, ammo: 20, quests: [], paused: false });
   Object.assign(player, { dead: false, hp: 100, crew: 16, rl: 0, rr: 0 });
+  fitOut();
   player.cargo.fill(0);
 });
 

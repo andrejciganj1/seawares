@@ -16,6 +16,8 @@ export const ballCap = () => 40 + upg.cannons * 10 + (HULLS[state.ship].cannons 
 /** What a ship costs after trading in the present one. */
 export const shipCost = k => Math.max(0, HULLS[k].cost - Math.round(HULLS[state.ship].cost * TRADE_IN));
 export const sellsShips = p => !p.pirate && (p.size >= 3 || hasWork(p, 'drydock'));
+/** Fishing boats are sold in every lawful port, sloops from towns up, and larger ships at the big yards. */
+export const sellsShip = (p, k) => !p.pirate && !HULLS[k].open && (k === 'smack' || k === 'sloop' && p.size >= 2 || sellsShips(p));
 export const smuggling = () => state.quests.some(q => q.kind === 'smuggle');
 export const cargoUsed = () => player.cargo.reduce((a, b) => a + b, 0) + state.quests.filter(q => q.kind === 'smuggle').length * CONTRABAND;
 /** Goods a port is waiting for, which its own market will therefore not sell to the player. */

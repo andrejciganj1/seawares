@@ -5,7 +5,9 @@ import { installDom } from './dom-stub.js';
 const dom = installDom({ search: '?seed=42' });
 await import('../src/main.js');
 const { state, player, ships } = await import('../src/state.js');
+const { fitOut } = await import('../src/trade.js');
 const { pointFree } = await import('../src/world/nav.js');
+state.ship = 'sloop'; fitOut();
 dom.step(60);
 
 // Put two ships nose to side on open water, one of them moving, and run a few steps

@@ -176,6 +176,8 @@ function hull(l, x, y, len, beam, z, col) {
   up.forEach((q, i) => { const j = (i + 1) % up.length; face(p, [lo[i], lo[j], up[j], q], col); });
 }
 const SHIPS = {
+  skiff: { hull: [158, 104, 60], sail: [250, 240, 214], masts: 1, size: 8.5, tall: 13, beam: 1.25, flag: GOLD },
+  smack: { hull: [120, 84, 60], sail: [226, 176, 118], masts: 1, size: 12, tall: 18, beam: 1.15, flag: GOLD },
   player: { hull: [140, 88, 48], sail: [250, 240, 214], masts: 2, flag: GOLD },
   brig: { hull: [128, 72, 44], sail: [250, 240, 214], masts: 2, size: 18.5, flag: GOLD },
   merchantman: { hull: [164, 108, 58], sail: [246, 228, 186], masts: 3, size: 21, beam: 1.2, flag: GOLD },
@@ -187,13 +189,13 @@ const SHIPS = {
 function ship(l, kind, sailLevel) {
   const s = SHIPS[kind], L = s.size ?? (s.masts === 3 ? 20 : 16), up = Math.max(0, L - 20);
   hull(l, 0, 0, L, L * 0.3 * (s.beam ?? 1), 0.4, s.hull);
-  box(l, -L * 0.78, 0, L * 0.36, L * 0.36, 3.4, 6, s.hull, { wins: 1 });
-  const at = s.masts === 3 ? [-0.5, 0.02, 0.52] : [-0.34, 0.32];
+  if (L > 10) box(l, -L * 0.78, 0, L * 0.36, L * 0.36, 3.4, 6, s.hull, { wins: 1 });
+  const at = s.masts === 3 ? [-0.5, 0.02, 0.52] : s.masts === 1 ? [0.12] : [-0.34, 0.32], t = (s.tall ?? 22) / 22;
   for (const [i, f] of at.entries()) {
-    const x = f * L, h = 22 + up + (i === 1 ? 3 : 0);
+    const x = f * L, h = 22 * t + up + (i === 1 ? 3 : 0);
     pole(l, x, 0, 3, h, 0.4);
     const drop = [0.12, 0.55, 1][sailLevel], half = L * 0.34;
-    for (const [z, hh, k] of [[h - 3, 7, 0.8], [h - 10.4, 8, 1]]) {
+    for (const [z, hh, k] of [[h - 3 * t, 7 * t, 0.8], [h - 10.4 * t, 8 * t, 1]]) {
       const b = z - hh * drop, belly = 2.6 * drop;
       sheet(l, [[x + 0.6, -half * k, z], [x + 0.6 + belly * 0.5, 0, z], [x + 0.6, half * k, z], [x + 0.6 + belly * 0.6, half * k * 1.06, (z + b) / 2], [x + 0.8, half * k * 1.05, b], [x + 0.8 + belly, 0, b], [x + 0.8, -half * k * 1.05, b], [x + 0.6 + belly * 0.6, -half * k * 1.06, (z + b) / 2]], s.sail);
     }

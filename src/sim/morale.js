@@ -22,7 +22,7 @@ export const FRESH_T = 150, ROTTEN_T = 360; // seconds at sea until food starts 
 const SICKENING = 0.3, SICKEN_T = 30;   // how stale food must be to make sailors ill, and how soon foul food does
 const HEAL_T = 45, SHORE_HEAL_T = 6;    // seconds for one sailor to recover
 const RUM_CHEER = 12, RUM_SHARE = 0.25; // what rum aboard adds to morale, and how much of the drinking is rum while there is water
-const FRESH_CREW = { cask: 0, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0 };
+const FRESH_CREW = { cask: 0, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0, mutinyT: 0 };
 /** What a save keeps about the crew, as it is at the start of a voyage. */
 export const CREW_START = { morale: 60, musician: null, lastMusician: '', foodAge: 0, ration: true, ...FRESH_CREW };
 const GRIEF = 4;                        // per sailor lost

@@ -10,7 +10,7 @@ import { audio } from '../audio.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
 import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST, WAGE, PAY_T, fitHands, staleness, influences, restingMorale, payOwed, drink } from '../sim/morale.js';
 import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
-import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
+import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips, sellsShip } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
 import { buyGoods, sellGoods, hireCrew, buyFood, replaceFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
@@ -111,7 +111,7 @@ function shipyardScene(p) {
     </button>
     <button type="button" class="hotspot${state.yardSel === 'upgrades' ? ' active' : ''}" data-yard="upgrades" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Shipwright · Upgrades</span>
-      <span class="hs-sub">${sellsShips(p) ? 'Refits & new ships' : `${p.upgrades.length} available here`}</span>
+      <span class="hs-sub">${shipsAt(p).length ? 'Refits & new ships' : `${p.upgrades.length} available here`}</span>
     </button>
   </div>`;
 }
@@ -119,6 +119,8 @@ function shipyardScene(p) {
 /** Buildings there is room for in this port. */
 const plots = p => Object.keys(PATRON).filter(k => p.plan.lots.some(l => l.fund === k));
 const worksLine = p => p.town.works.length ? `<b>Built by you:</b> ${p.town.works.map(k => PATRON[k].label.toLowerCase()).join(', ')}. ` : '';
+/** Ships this yard sells. The two smallest are only offered as a step up. */
+const shipsAt = p => Object.keys(HULLS).filter(k => k !== state.ship && sellsShip(p, k) && HULLS[k].cost > Math.min(HULLS[state.ship].cost, HULLS.sloop.cost));
 function shipCard(k) {
   const h = HULLS[k];
   return `<div class="card quest">
@@ -287,10 +289,10 @@ export function renderPortPanel() {
       drawer = `<h3>Shipwright's Workshop · Available Upgrades</h3>` + (p.upgrades.length
         ? `<div class="cards">${upgCards}</div>`
         : `<div class="sub">This small ${STAGES[p.town.stage].n.toLowerCase()} only handles repairs and cannonballs — visit a larger port for ship upgrades.</div>`);
-      drawer += `<h3 class="quest-mine">Ships for sale</h3>` + (sellsShips(p)
-        ? `<div class="sub">You sail a <b>${HULLS[state.ship].label.toLowerCase()}</b>. Prices include what the yard gives you for it. Crew, cargo and refits come along.</div>
-          <div class="cards">${Object.keys(HULLS).filter(k => k !== 'sloop' && k !== state.ship).map(shipCard).join('')}</div>`
-        : `<div class="sub">Only major ports, and ports where you have built a dry dock, sell ships.</div>`);
+      drawer += `<h3 class="quest-mine">Ships for sale</h3>` + (shipsAt(p).length
+        ? `<div class="sub">You sail a <b>${HULLS[state.ship].label.toLowerCase()}</b>. Prices include what the yard gives you for it. Crew, cargo and refits come along.${sellsShips(p) ? '' : ' Major ports sell larger ones.'}</div>
+          <div class="cards">${shipsAt(p).map(shipCard).join('')}</div>`
+        : `<div class="sub">${p.pirate ? 'Nobody sells ships here.' : 'Nothing better than what you sail. Major ports, and ports where you have built a dry dock, sell larger ships.'}</div>`);
     }
   }
 
@@ -456,7 +458,7 @@ export function refreshPanel() {
       }
       for (const k of p.upgrades) {
         if (cells['pip_' + k]) cells['pip_' + k].textContent = '●'.repeat(upg[k]) + '○'.repeat(UPG[k].max - upg[k]);
-        if (cells['u_' + k]) cells['u_' + k].textContent = upg[k] >= UPG[k].max ? 'Maxed out' : `Upgrade (${upgCost(p, k)} gold)`;
+        if (cells['u_' + k]) { cells['u_' + k].disabled = !!HULLS[state.ship].open; cells['u_' + k].textContent = HULLS[state.ship].open ? 'Needs a bigger boat' : upg[k] >= UPG[k].max ? 'Maxed out' : `Upgrade (${upgCost(p, k)} gold)`; }
       }
     }
   }
