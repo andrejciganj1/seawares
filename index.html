@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trade Winds</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #153e5c; font-family: Georgia, 'Times New Roman', serif; color: #f3e8ce; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .hud { position: fixed; background: rgba(18, 15, 12, 0.84); border: 1px solid rgba(196, 162, 102, 0.42); border-radius: 5px; padding: 9px 13px; font-size: 13.5px; line-height: 1.55; pointer-events: none; box-shadow: 0 4px 18px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(244,228,192,0.06); }
+  #stats { top: 14px; left: 14px; min-width: 185px; }
+  #stats b { color: #e8c374; font-weight: 600; }
+  #stats .warn { color: #e87461; font-weight: bold; }
+  #help { bottom: 14px; left: 14px; font-size: 12px; opacity: 0.88; }
+  #help kbd { background: #e8d8b5; color: #1c1610; border-radius: 3px; padding: 1px 5px; font-family: monospace; font-size: 11px; }
+  #toast { top: 16px; left: 50%; transform: translateX(-50%); font-size: 14.5px; transition: opacity 0.3s; opacity: 0; border-color: rgba(232,195,116,0.55); }
+  #hint { bottom: 74px; left: 50%; transform: translateX(-50%); font-size: 14.5px; display: none; border-color: rgba(232,195,116,0.55); }
+  #mute { top: 14px; right: 114px; pointer-events: auto; cursor: pointer; font-family: inherit; color: #f3e8ce; user-select: none; letter-spacing: 0.3px; }
+  #mute:hover { background: rgba(34, 28, 22, 0.9); border-color: rgba(232,195,116,0.7); }
+  #fps { bottom: 14px; right: 14px; font-family: monospace; font-size: 12.5px; padding: 5px 10px; min-width: 62px; text-align: right; color: #b8e0a8; }
+  #fps.med { color: #e8c374; }
+  #fps.low { color: #e87461; }
+  #vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 14% 12%, rgba(255, 214, 138, 0.13) 0%, rgba(255, 200, 118, 0.03) 34%, transparent 60%), radial-gradient(ellipse at center, transparent 52%, rgba(16, 18, 24, 0.36) 100%); }
+  #panel { position: fixed; inset: 0; width: 100vw; height: 100vh; box-sizing: border-box; background: radial-gradient(circle at 50% 10%, #261d14 0%, #120e0a 100%); color: #f3e8ce; display: none; flex-direction: column; overflow: hidden; z-index: 20; }
+  #panel .p-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; padding: 10px 22px; background: linear-gradient(180deg, rgba(28,21,15,0.96) 0%, rgba(18,13,9,0.98) 100%); border-bottom: 1px solid rgba(196,162,102,0.45); box-shadow: 0 4px 20px rgba(0,0,0,0.55); flex-shrink: 0; }
+  #panel .p-title { display: flex; align-items: center; gap: 10px; }
+  #panel h2 { margin: 0; font-size: 22px; letter-spacing: 0.5px; color: #f6ead0; font-weight: normal; }
+  #panel .tier { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #e8c98a; background: rgba(196,162,102,0.16); border: 1px solid rgba(196,162,102,0.42); padding: 2px 9px; border-radius: 3px; }
+  #panel .p-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: #d4c4a2; }
+  #panel .p-bar b { color: #e8c374; }
+  #panel .p-bar .warn { color: #e87461; font-weight: bold; }
+  #panel .p-actions { display: flex; gap: 8px; align-items: center; }
+  #panel .p-body { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+  #panel .p-stage { flex: 1 1 58%; min-height: 260px; display: flex; align-items: center; justify-content: center; padding: 14px 20px 8px; }
+  #panel .scene-wrap { position: relative; width: 100%; max-width: 1180px; aspect-ratio: 16 / 9; max-height: 100%; border-radius: 8px; overflow: hidden; border: 1px solid rgba(196,162,102,0.55); box-shadow: 0 16px 48px rgba(0,0,0,0.72), inset 0 0 0 1px rgba(255,245,220,0.12); background: #14100c; user-select: none; }
+  #panel .scene-img { width: 100%; height: 100%; object-fit: cover; display: block; filter: contrast(1.03) saturate(0.96); }
+  #panel .scene-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 58%, rgba(12,9,6,0.52) 100%); pointer-events: none; }
+  #panel .hotspot { position: absolute; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14px; box-sizing: border-box; border-radius: 6px; transition: background 0.2s, box-shadow 0.2s; }
+  #panel .hotspot:hover { background: radial-gradient(circle at 50% 60%, rgba(255,224,140,0.22), rgba(255,224,140,0.02) 72%); box-shadow: inset 0 0 0 1px rgba(238,202,126,0.55); }
+  #panel .hotspot.active { background: radial-gradient(circle at 50% 60%, rgba(255,214,112,0.26), rgba(255,214,112,0.04) 72%); box-shadow: inset 0 0 0 1.5px rgba(244,210,132,0.8); }
+  #panel .hs-label { background: rgba(20, 15, 10, 0.84); color: #f6ead0; border: 1px solid rgba(212,175,108,0.68); border-radius: 4px; padding: 5px 14px; font-size: 13.5px; letter-spacing: 0.7px; text-transform: uppercase; box-shadow: 0 4px 14px rgba(0,0,0,0.6); transition: background 0.16s, border-color 0.16s, color 0.16s; }
+  #panel .hotspot:hover .hs-label, #panel .hotspot.active .hs-label { background: rgba(46, 33, 18, 0.94); border-color: #f4d68c; color: #fff6dc; }
+  #panel .hs-sub { font-size: 11px; color: #d9c294; margin-top: 3px; text-shadow: 0 1px 4px rgba(0,0,0,0.95); }
+  #panel .stall-bar { position: absolute; left: 14px; right: 14px; bottom: 12px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+  #panel .stall-chip { cursor: pointer; background: rgba(20, 15, 10, 0.84); border: 1px solid rgba(196,162,102,0.48); border-radius: 5px; padding: 6px 4px; text-align: center; color: #f3e8ce; transition: background 0.15s, border-color 0.15s; position: relative; }
+  #panel .stall-chip:hover { background: rgba(48, 35, 20, 0.94); border-color: #f2d282; }
+  #panel .stall-chip.active { background: rgba(66, 46, 22, 0.96); border-color: #ffd76a; box-shadow: 0 0 12px rgba(255,215,106,0.45); }
+  #panel .stall-chip .sn { font-size: 12.5px; font-weight: bold; display: block; }
+  #panel .stall-chip .sp { font-size: 10.5px; color: #d4c29e; display: block; margin-top: 2px; }
+  #panel .stall-chip.prod .sn { color: #8cd98e; }
+  #panel .stall-chip.want .sn { color: #f08a7a; }
+  #panel .stall-chip .sc { position: absolute; top: -7px; right: -5px; background: #e8c374; color: #1f160c; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 8px; border: 1px solid #4a3214; }
+  @keyframes noteFloat { 0% { transform: translateY(0); opacity: 0.95; } 100% { transform: translateY(-20px); opacity: 0; } }
+  #panel .bard-notes { position: absolute; right: 13%; top: 34%; font-size: 22px; color: #f7d982; text-shadow: 0 2px 8px rgba(0,0,0,0.8); pointer-events: none; }
+  #panel .bard-notes span { display: inline-block; animation: noteFloat 2.2s ease-in-out infinite; }
+  #panel .bard-notes span:last-child { animation-delay: 0.9s; margin-left: 6px; font-size: 18px; }
+  #panel .p-drawer { flex-shrink: 0; max-width: 1180px; width: calc(100% - 40px); margin: 0 auto 14px; background: linear-gradient(180deg, #efe2c4 0%, #e1cfa4 100%); color: #261c12; border: 1px solid #8a6a3c; border-radius: 7px; padding: 12px 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,250,236,0.65); }
+  #panel h3 { margin: 0 0 6px; font-size: 15.5px; border-bottom: 1px solid rgba(125,94,52,0.35); padding-bottom: 4px; color: #2e1e0f; letter-spacing: 0.3px; }
+  #panel .sub { font-size: 13px; margin-bottom: 6px; color: #473522; }
+  #panel button { font-family: inherit; font-size: 12.5px; margin: 1px; padding: 5px 11px; background: #4a3520; color: #f6ead0; border: 1px solid rgba(196,162,102,0.45); border-radius: 4px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+  #panel button:hover { background: #64472a; border-color: #e8c374; }
+  #panel .back-btn { background: rgba(196,162,102,0.16); border: 1px solid rgba(196,162,102,0.5); font-size: 13px; padding: 6px 12px; color: #f3e8ce; }
+  #panel .back-btn:hover { background: rgba(196,162,102,0.28); }
+  #panel .close { font-size: 13px; padding: 6px 14px; background: #1e4d66; border: 1px solid rgba(154,205,230,0.45); font-weight: bold; }
+  #panel .close:hover { background: #286382; }
+  #panel .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 6px; }
+  #panel .card { background: rgba(255,250,238,0.72); border: 1px solid rgba(138,106,60,0.42); border-radius: 5px; padding: 10px 12px; }
+  #panel .card h4 { margin: 0 0 4px; font-size: 14px; color: #2e1e0f; }
+  #panel .card .pips { color: #8a5a18; letter-spacing: 2px; font-size: 13px; margin: 3px 0 7px; }
+  #panel .hull-bar { height: 9px; background: #cfc09c; border-radius: 4px; overflow: hidden; margin: 5px 0 7px; border: 1px solid #9c8254; }
+  #panel .hull-fill { height: 100%; background: linear-gradient(90deg, #4b8f4b, #74b862); transition: width 0.2s; }
+  #panel .trade-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  #panel .pill-prod { color: #1d6b2c; font-weight: bold; }
+  #panel .pill-want { color: #9c2b1c; font-weight: bold; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="stats" class="hud"></div>
+<div id="toast" class="hud"></div>
+<div id="hint" class="hud"></div>
+<button id="mute" class="hud" title="Toggle audio (V)">Sound: ON</button>
+<div id="fps" class="hud">-- FPS</div>
+<div id="help" class="hud">
+  <kbd>A</kbd>/<kbd>D</kbd> steer (or pan spyglass) &nbsp; <kbd>W</kbd>/<kbd>S</kbd> sails &amp; anchor &nbsp; <kbd>Q</kbd>/<kbd>E</kbd> port/starboard &nbsp; <kbd>Space</kbd> broadside<br>
+  <kbd>F</kbd> dock &nbsp; <kbd>M</kbd> sea chart &nbsp; <kbd>N</kbd> spyglass &nbsp; <kbd>V</kbd> mute &nbsp; <span id="seed"></span>
+</div>
+<div id="panel"></div>
+<script src="game.js"></script>
+</body>
+</html>
