@@ -1,6 +1,6 @@
 // How ports develop. Trade raises a port's prosperity, raids on its merchants lower it, and everything else
 // (economy, buildings, roads, chart symbol) is derived from `town.dev`, so there is one number to reason about.
-import { GOODS, STAGES, NEEDS, LUXURIES, PURSE_CAP } from '../config.js';
+import { GOODS, STAGES, NEEDS, LUXURIES, PURSE_CAP, RECIPES } from '../config.js';
 import { clamp } from '../util.js';
 
 const TRADE_MEMORY = 300, RAID_MEMORY = 420; // seconds until activity is mostly forgotten
@@ -113,6 +113,18 @@ export function growTown(p, dt) {
   return Math.sign(t.stage - was);
 }
 
+const AMPLE = 30; // a workshop never has to wait with the ingredients for this many units at hand
+/** How well a port is supplied with what it takes to make `g`, 0 to 1. */
+export const supply = (p, g) => Math.min(1, ...Object.entries(RECIPES[g] ?? {}).map(([i, need]) => p.stock[i] / (AMPLE * need)));
+/** The ingredient a port's workshop is waiting for most, or null while it has enough to work well. */
+export const lacking = (p, g) => supply(p, g) > 0.6 ? null : +Object.keys(RECIPES[g]).sort((a, b) => p.stock[a] / RECIPES[g][a] - p.stock[b] / RECIPES[g][b])[0];
+/** What the port makes and uses in `dt` seconds. */
+export function runMarket(p, dt) {
+  const change = p.prodRate.map((made, g) => made * supply(p, g) - p.consRate[g] + (p.natural[g] - p.stock[g]) * 0.0012);
+  for (const g in RECIPES) for (const i in RECIPES[g]) change[i] -= p.prodRate[g] * supply(p, g) * RECIPES[g][i];
+  change.forEach((c, g) => { p.stock[g] = clamp(p.stock[g] + c * dt, 0, p.maxStock); });
+}
+
 const MULT = [[0, 0.5], [17, 0.65], [46, 1], [70, 1.7], [100, 2.4]];
 function economyScale(dev) {
   let i = 1;
@@ -125,16 +137,19 @@ export function applyTown(p) {
   const mult = economyScale(p.town.dev), size = p.size = STAGES[p.town.stage].size;
   // The newest and finest wishes come first
   p.wants = NEEDS.filter(n => n.stage <= p.town.stage && !p.produces.includes(n.g)).map(n => n.g).reverse().slice(0, MAX_WANTS);
+  // Workshops cannot do without their ingredients
+  for (const g of p.produces) for (const i in RECIPES[g]) if (!p.produces.includes(+i) && !p.wants.includes(+i)) p.wants.push(+i);
   const taste = refinement(p.town), fed = fishSupply(p.town);
   p.maxStock = Math.round(380 * mult);
   GOODS.forEach((_, g) => {
     const made = p.produces.includes(g);
-    p.natural[g] = (made ? 230 : p.wants.includes(g) ? 35 : 95) * mult;
-    p.prodRate[g] = made ? 0.48 * mult : 0;
+    p.natural[g] = (made ? (RECIPES[g] ? 40 + 190 * supply(p, g) : 230) : p.wants.includes(g) ? 35 : 95) * mult;
+    p.prodRate[g] = made ? (RECIPES[g] ? 0.32 : 0.48) * mult : 0;
     p.consRate[g] = mult * (made ? 0.06
       : g === 0 ? 0.22 * (1 - 0.35 * fed)                  // Grain feeds the port, less so when the fishing is good
       : g === 2 ? 0.22                                     // Salt keeps its food
       : g === 1 || g === 4 ? (size >= 2 ? 0.20 : 0.08)     // Shipyard materials
+      : g === 9 ? (p.wants.includes(g) ? 0.12 : 0.05)          // Rum for the taverns
       : 0.03 + (p.wants.includes(g) ? 0.03 + 0.07 * taste : 0)); // Luxuries: the richer the port, the more it uses
   });
   p.maxCrewPool = (size === 1 ? 4 : size === 2 ? 10 : 18) * (hasWork(p, 'theatre') ? 2 : 1);

@@ -5,6 +5,7 @@ import { audio } from './audio.js';
 import { setPaused } from './pause.js';
 import { fire } from './sim/combat.js';
 import { crewFactor } from './sim/ships.js';
+import { fitHands } from './sim/morale.js';
 import { renderPortPanel, openPanel, closePanel } from './ui/port.js';
 import { toast } from './ui/toast.js';
 
@@ -48,7 +49,7 @@ addEventListener('keydown', e => {
     if (state.anchorT > 0) return;
     if (state.anchored) {
       state.anchorTarget = false; state.anchorT = 1.15 / crewFactor(player);
-      toast(player.crew < player.maxCrew * 0.5 ? 'Weighing anchor (short-handed)…' : 'Weighing anchor…');
+      toast(fitHands(player) < player.maxCrew * 0.5 ? 'Weighing anchor (short-handed)…' : 'Weighing anchor…');
       audio.anchor(false);
       return;
     }
@@ -59,7 +60,7 @@ addEventListener('keydown', e => {
     if (state.sailLevel === 0) {
       if (!isShallow(player.x, player.y)) { toast('Water is too deep to anchor here.'); audio.warn(); return; }
       state.anchorTarget = true; state.anchorT = 0.65 / crewFactor(player);
-      toast(player.crew < player.maxCrew * 0.5 ? 'Dropping anchor (short-handed)…' : 'Dropping anchor…');
+      toast(fitHands(player) < player.maxCrew * 0.5 ? 'Dropping anchor (short-handed)…' : 'Dropping anchor…');
       audio.anchor(true);
       return;
     }

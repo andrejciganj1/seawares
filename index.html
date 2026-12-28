@@ -11,13 +11,14 @@
   #stats { top: 14px; left: 14px; min-width: 185px; }
   #stats b { color: #e8c374; font-weight: 600; }
   #stats .warn { color: #e87461; font-weight: bold; }
+  #stats .gripes { display: inline-block; max-width: 200px; font-size: 12px; line-height: 1.3; color: #e8a08e; }
   #help { bottom: 14px; left: 14px; font-size: 12px; opacity: 0.88; }
   #help kbd { background: #e8d8b5; color: #1c1610; border-radius: 3px; padding: 1px 5px; font-family: monospace; font-size: 11px; }
   #toast { z-index: 30; top: 16px; left: 50%; transform: translateX(-50%); font-size: 14.5px; transition: opacity 0.3s; opacity: 0; border-color: rgba(232,195,116,0.55); }
   #hint { bottom: 74px; left: 50%; transform: translateX(-50%); font-size: 14.5px; display: none; border-color: rgba(232,195,116,0.55); }
   #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; padding: 0 12vw; background: #153e5c; font-size: 20px; line-height: 1.5; text-align: center; }
   #loading[hidden] { display: none; }
-  #paused { display: none; top: 30%; left: 50%; transform: translateX(-50%); font: 20px Georgia, serif; color: #f6ead0; padding: 14px 26px; pointer-events: auto; cursor: pointer; border-color: rgba(232,195,116,0.7); z-index: 10; }
+  #paused { display: none; top: 30%; left: 50%; transform: translateX(-50%); font: 20px Georgia, serif; color: #f6ead0; padding: 14px 26px; pointer-events: auto; cursor: pointer; border-color: rgba(232,195,116,0.7); z-index: 10; max-width: 560px; line-height: 1.45; }
   #quests { display: none; top: 236px; right: 14px; width: 228px; font-size: 12.5px; line-height: 1.4; }
   #quests .q { display: flex; gap: 9px; }
   #quests .q + .q { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(196,162,102,0.3); }
@@ -38,10 +39,10 @@
   #panel .p-title { display: flex; align-items: center; gap: 10px; }
   #panel h2 { margin: 0; font-size: 22px; letter-spacing: 0.5px; color: #f6ead0; font-weight: normal; }
   #panel .tier { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #e8c98a; background: rgba(196,162,102,0.16); border: 1px solid rgba(196,162,102,0.42); padding: 2px 9px; border-radius: 3px; }
-  #panel .p-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: #d4c4a2; }
+  #panel .p-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; font-size: 13px; color: #d4c4a2; }
   #panel .p-bar b { color: #e8c374; }
   #panel .p-bar .warn { color: #e87461; font-weight: bold; }
-  #panel .p-actions { display: flex; gap: 8px; align-items: center; }
+  #panel .p-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
   #panel .p-body { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
   #panel .p-stage { flex: 1 1 58%; min-height: 260px; display: flex; align-items: center; justify-content: center; padding: 14px 20px 8px; }
   #panel .scene-wrap { position: relative; width: 100%; max-width: 1180px; aspect-ratio: 16 / 9; max-height: 100%; border-radius: 8px; overflow: hidden; border: 1px solid rgba(196,162,102,0.55); box-shadow: 0 16px 48px rgba(0,0,0,0.72), inset 0 0 0 1px rgba(255,245,220,0.12); background: #14100c; user-select: none; }
@@ -56,7 +57,7 @@
   #panel .growth-bar { position: relative; height: 9px; background: #cfc09c; border: 1px solid #9c8254; border-radius: 4px; margin: 7px 0 5px; overflow: hidden; }
   #panel .growth-fill { height: 100%; background: linear-gradient(90deg, #b8803a, #d9a441); transition: width 0.4s; }
   #panel .growth-bar i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(60, 38, 18, 0.6); }
-  #panel .stall-bar { position: absolute; left: 14px; right: 14px; bottom: 12px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+  #panel .stall-bar { position: absolute; left: 14px; right: 14px; bottom: 12px; display: grid; grid-template-columns: repeat(11, 1fr); gap: 6px; }
   #panel .stall-chip { cursor: pointer; background: rgba(20, 15, 10, 0.84); border: 1px solid rgba(196,162,102,0.48); border-radius: 5px; padding: 6px 4px; text-align: center; color: #f3e8ce; transition: background 0.15s, border-color 0.15s; position: relative; }
   #panel .stall-chip:hover { background: rgba(48, 35, 20, 0.94); border-color: #f2d282; }
   #panel .stall-chip.active { background: rgba(66, 46, 22, 0.96); border-color: #ffd76a; box-shadow: 0 0 12px rgba(255,215,106,0.45); }

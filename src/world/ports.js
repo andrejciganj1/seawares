@@ -1,9 +1,10 @@
-import { WORLD, RES, TW, TAU, HARBOUR_R, GOODS, G, PORT_NAMES } from '../config.js';
+import { WORLD, RES, TW, TAU, HARBOUR_R, GOODS, FIRST_GOODS, PORT_NAMES } from '../config.js';
 import { rnd, h2 } from '../random.js';
 import { islands, hf, isLand } from './terrain.js';
 import { pointFree, findPath } from './nav.js';
 import { foundTown, applyTown } from './growth.js';
 import { layoutTown } from './town.js';
+import { settleIndustry } from './industry.js';
 
 export const ports = [];
 for (const is of islands) {
@@ -55,18 +56,18 @@ ports.forEach((p, i) => {
   let sec;
   if (p.size >= 2 && rnd() < 0.42) sec = 3; // Towns & Major Ports weave Cloth
   else sec = bio.alt[rnd() < 0.6 ? 0 : 1];
-  if (sec === bio.primary) sec = (bio.primary + 1) % G;
+  if (sec === bio.primary) sec = (bio.primary + 1) % FIRST_GOODS;
   p.produces = [bio.primary, sec];
 });
 // Ensure every good has at least 2 producers across the archipelago
-for (let g = 0; g < G; g++) {
+for (let g = 0; g < FIRST_GOODS; g++) {
   let cnt = ports.filter(p => p.produces.includes(g)).length;
   for (let k = 0; k < ports.length && cnt < 2; k++) {
     const p = ports[(k * 3 + g) % ports.length];
     if (!p.produces.includes(g)) { p.produces[1] = g; cnt++; }
   }
 }
-ports.forEach(p => {
+ports.forEach((p, i) => {
   // Logical demand: everyone needs Grain/Salt; Towns & Major Ports need shipyard mats + luxuries
   const wantPool = p.size === 1 ? [0, 2, 1, 3]
     : p.size === 2 ? [0, 2, 1, 4, 3, 5, 6]
@@ -74,7 +75,7 @@ ports.forEach(p => {
   p.wants = wantPool.filter(g => !p.produces.includes(g)).slice(0, p.size === 1 ? 2 : 3);
   const mult = p.size === 1 ? 0.65 : p.size === 2 ? 1.0 : 1.7;
   p.natural = GOODS.map((_, g) => (p.produces.includes(g) ? 230 : p.wants.includes(g) ? 35 : 95) * mult);
-  p.stock = p.natural.map(n => n * (0.8 + rnd() * 0.4));
+  p.stock = p.natural.map((n, g) => n * (0.8 + (g < FIRST_GOODS ? rnd() : h2(i, 6007 + g)) * 0.4));
   // Random available upgrades per port (larger ports tend to offer more)
   const keys = ['hull', 'cannons', 'hold', 'sails'];
   for (let j = keys.length - 1; j > 0; j--) {
@@ -189,6 +190,7 @@ export const piratePorts = ports.map((p, i) => p.pirate ? i : -1).filter(i => i 
 }
 
 for (const p of ports) p.plan = layoutTown(p);
+settleIndustry(ports);
 
 const routeCache = new Map();
 export function route(a, b) {

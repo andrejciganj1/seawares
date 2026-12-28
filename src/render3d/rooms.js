@@ -6,6 +6,7 @@ import { clamp } from '../util.js';
 import { h2 } from '../random.js';
 import { ballCap, sellsShips } from '../economy.js';
 import { offersAt } from '../sim/quests.js';
+import { musicianAt } from '../sim/morale.js';
 import { ports } from '../world/ports.js';
 import { R, fit, skyDome } from './renderer.js';
 import { makeWater } from './water.js';
@@ -52,7 +53,7 @@ const ship = (type, x, z, a, scale, sails = 0) => { const m = new THREE.Mesh(sha
 
 // --- Market ---
 // Where each good stands, in the order of GOODS, and how high the marker over it floats
-const STANDS = [[-8.9, 2.9, 3.4], [-4.1, 2.4, 3.6], [8.9, 3, 3.6], [-9.2, -4.2, 5.9], [4.2, 2.4, 3.2], [-3, -5.2, 5.9], [3.2, -5.2, 5.9], [9.4, -4.2, 5.9]];
+const STANDS = [[-8.9, 2.9, 3.4], [-4.1, 2.4, 3.6], [8.9, 3, 3.6], [-9.2, -4.2, 5.9], [4.2, 2.4, 3.2], [-3, -5.2, 5.9], [3.2, -5.2, 5.9], [9.4, -4.2, 5.9], [-12.2, -0.4, 3.6], [12.2, -0.4, 4.2]];
 const CLOTHS = [[150, 58, 52], [66, 106, 138], [214, 164, 72], [96, 126, 76], [122, 74, 120], [226, 206, 170]];
 const GOODS_AT = [
   (k, n) => { for (let i = 0; i < n; i++) k.sack([-1.5, 0, 1.5, -0.8, 0.8, 0, -1.6, 1.6, 0][i], i > 6 ? 1.05 : 0, [1, 1.2, 1, -0.2, -0.2, 0.5, -1.2, -1.2, -1.2][i], [226, 188, 92], 1.05); },
@@ -63,6 +64,9 @@ const GOODS_AT = [
   (k, n) => { for (let i = 0; i < n; i++) k.crate(-2.05 + (i % 5) * 1.02, 1.69 + (i / 5 | 0) * 0.82, 0.55, 0.82, (i % 3 - 1) * 0.12, [120, 148, 104]); for (let i = 0; i < 3; i++) k.basket(-1.6 + i * 1.6, 0, 2.3, [72, 98, 58], 0.9); },
   (k, n) => { for (let i = 0; i < n; i++) { const x = -2.1 + (i % 5) * 1.05, z = 0.2 + (i / 5 | 0) * 0.95, c = [[214, 84, 40], [232, 176, 52], [168, 60, 40], [196, 140, 60], [138, 122, 56]][i % 5]; k.tube(x, 1.69, z, 0.3, 0.24, [170, 118, 76], { top: 1.45 }); k.ball(x, 1.93, z, 0.4, 0.34, 0.4, c); } k.sack(1.8, 0, 2.3, [214, 84, 40]); k.sack(-1.9, 0, 2.3, [232, 176, 52]); },
   (k, n) => { for (let i = 0; i < 3; i++) { k.box(-1.7 + i * 1.7, 1.69, 0.65, 1.45, 0.16, 1.2, [98, 44, 72]); for (let j = 0; j < Math.max(0, Math.min(8, n * 2.6 - i * 8)); j++) k.ball(-2.15 + i * 1.7 + (j % 4) * 0.3, 1.95, 0.4 + (j >> 2) * 0.5, 0.13, 0.13, 0.13, [250, 246, 240]); } k.box(0, 2.0, -0.4, 1.2, 0.8, 0.7, [122, 64, 44]); k.box(0, 2.8, -0.4, 1.26, 0.12, 0.76, BRASS); },
+  // Molasses: open tubs with a ladle. Rum: casks on their sides, stacked, with one tapped in front
+  (k, n) => { for (let i = 0; i < Math.ceil(n * 0.7); i++) { const x = [-1.1, 0.6, -0.3, 1.5, -1.9, 0.3][i % 6], z = [1, 1.2, -0.4, -0.3, -0.5, -1.8][i % 6]; k.tube(x, 0, z, 0.72, 1.1, [120, 78, 50], { top: 1.12 }); k.tube(x, 0.98, z, 0.72, 0.16, [58, 30, 18]); } k.beam([-1, 1.1, 1], [-0.5, 2.1, 1.2], 0.09, PALE); },
+  (k, n) => { for (let i = 0; i < n; i++) { const l = i < 4 ? 0 : i < 7 ? 1 : 2, j = l === 0 ? i : l === 1 ? i - 4 : i - 7; k.cask(-1.7 + l * 0.6 + j * 1.18, 0.62 + l * 1.02, 0, 0.58); } if (n) { k.barrel(-0.5, 0, 1.9, 0.75); k.mug(-0.5, 1.4, 1.9); k.bottle(0.7, 0, 1.8, [120, 54, 44]); } },
 ];
 const AWNINGS = [[[196, 66, 52], [244, 230, 200]], [[72, 118, 152], [244, 230, 200]], [[214, 162, 74], [244, 230, 200]], [[108, 138, 88], [244, 230, 200]]], DARK_AWNINGS = [[[74, 52, 56], [112, 78, 66]], [[58, 66, 72], [104, 92, 80]], [[110, 44, 42], [70, 50, 48]], [[66, 72, 56], [98, 86, 68]]];
 const market = {
@@ -90,7 +94,7 @@ const market = {
     for (const x of [-15, 0, 15]) k.box(x, 0, -7.7, 0.26, 8.6, 0.26, OAK);
     // Buildings at either side, and as many shoppers as the port is lively
     k.model([cove ? 'shed' : 'inn', 0, 1], -23, 0, -3, 1.2, 1.05); k.model([cove ? 'shed' : 'home', 1, 2], 22, 0, -4, -1.3, 1.2); k.model(['warehouse', 0, 0], 25, 0, 7, -1.5, 1);
-    const crowd = cove ? 6 : 4 + Math.round(p.town.dev / 9), spots = [[-6.4, -0.8, 2.6], [5.8, -1.6, 2.7], [0.6, 0, 1.2], [1.7, 0.4, -1.4], [-1.4, -1.5, 3], [7.2, 0.8, 1.8], [-12.6, 0.2, 1.2], [12.8, 0, -1.8], [-6.2, -9, 0.4], [6.6, -9.4, 2.9], [0.3, -9.6, 0], [-13.4, -7, 2], [13.6, -8.4, -1], [-7.3, -8.2, 3.4], [2.8, -1.9, 3.4]];
+    const crowd = cove ? 6 : 4 + Math.round(p.town.dev / 9), spots = [[-6.4, -0.8, 2.6], [5.8, -1.6, 2.7], [0.6, 0, 1.2], [1.7, 0.4, -1.4], [-1.4, -1.5, 3], [7.2, 0.8, 1.8], [-11.4, 1.6, 2.6], [11.2, 1.7, -2.6], [-6.2, -9, 0.4], [6.6, -9.4, 2.9], [0.3, -9.6, 0], [-13.4, -7, 2], [13.6, -8.4, -1], [-7.3, -8.2, 3.4], [2.8, -1.9, 3.4]];
     for (let i = 0; i < Math.min(crowd, spots.length); i++) { const [x, z, a] = spots[i], w = people[(i * 5 + 2) % 8]; k.person(x, 0, z, a, cove ? { ...w, skirt: false, hat: i % 2 ? 'scarf' : 'tricorn' } : w, 0.96 + h2(i, 4) * 0.08); }
     k.crate(-14, 0, 6, 1.5, 0.3); k.crate(-14.2, 1.5, 6, 1.2, 0.7); k.barrel(14.3, 0, 7); k.barrel(15.8, 0, 6.2);
     return mesh(k);
@@ -105,8 +109,14 @@ const market = {
 
 // --- Tavern ---
 const SEATS = [[-2.3, 1.7, 2.4], [2.4, 1.5, -2.3], [-2.9, -0.2, 1.6], [2.9, -0.4, -1.6], [-1.2, -2.1, 0.4], [1.2, -2.1, -0.4], [0.05, -2.3, 0], [-3.4, -2.4, 0.9]];
+const lookingForShip = p => state.musician ? null : musicianAt(ports.indexOf(p));
+const INSTRUMENTS = {
+  fiddle(k) { k.ball(0.32, 1.95, 0.95, 0.24, 0.36, 0.12, [176, 96, 46]); k.ball(0.32, 2.32, 0.95, 0.19, 0.24, 0.11, [176, 96, 46]); k.beam([0.32, 2.4, 0.97], [0.32, 3.15, 0.97], 0.08, OAK); k.beam([-0.4, 1.8, 1.12], [0.75, 2.3, 1.12], 0.05, PALE); },
+  pipe(k) { k.beam([0, 2.88, 0.36], [0, 1.9, 1.05], 0.12, PALE); k.tube(0, 1.82, 1.08, 0.13, 0.1, BRASS); },
+  drum(k) { k.tube(0, 1.45, 0.95, 0.5, 0.7, [150, 52, 42]); k.tube(0, 2.13, 0.95, 0.53, 0.09, [240, 228, 200]); k.tube(0, 1.42, 0.95, 0.53, 0.09, BRASS); for (const s of [-1, 1]) k.beam([s * 0.3, 2.1, 0.85], [s * 0.1, 2.5, 1.35], 0.06, PALE); },
+};
 const tavern = {
-  key: p => [p.pirate, Math.min(8, Math.floor(p.crewAvail)), offersAt(ports.indexOf(p)).length].join(),
+  key: p => [p.pirate, Math.min(8, Math.floor(p.crewAvail)), offersAt(ports.indexOf(p)).length, lookingForShip(p)?.id].join(),
   make() {
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(43, 16 / 9, 0.5, 120), puffs = new Puffs(400);
     cam.position.set(0, 6.4, 17); cam.lookAt(0, 3.9, -4); scene.background = new THREE.Color(0x120c08);
@@ -145,6 +155,9 @@ const tavern = {
       if (i < 6) k.mug(x * 0.62, 1.87, -0.2 + (z + 0.2) * 0.42);
     }
     for (const [x, z] of [[-0.5, 0.2], [0.3, -0.5], [0.6, 0.5]]) { k.candle(x, 1.87, z); g.ball(x, 2.5, z, 0.08, 0.17, 0.08, FLAME); }
+    // A musician looking for a ship, by the table with their instrument
+    const hopeful = lookingForShip(p);
+    if (hopeful) k.at(4.5, 0, 2.4, -0.35, s => { s.person(0, 0, 0, 0, { coat: [128, 50, 62], legs: [62, 58, 70], hat: 'tricorn', hatCol: [58, 44, 60], hair: [120, 80, 46], pose: 'work' }); INSTRUMENTS[hopeful.instrument](s); });
     // Hearth, and a barrel for the bard
     k.box(12.2, 0, -3, 2, 11.2, 6.4, [150, 138, 122]); k.box(11, 0, -5.6, 1.6, 5, 1.1, STONE); k.box(11, 0, -0.5, 1.6, 5, 1.1, STONE); k.box(10.9, 4.7, -3, 2, 1, 6.6, STONE); k.box(10.6, 5.7, -3, 2.4, 0.32, 7, OAK); k.box(11.16, 0.02, -3, 0.12, 4.7, 4, [38, 28, 24]); k.box(10, 0, -3, 2.8, 0.22, 6, STONE);
     for (let i = 0; i < 14; i++) k.box(11.12, 0.5 + (i % 7) * 1.55 + 0.1, i < 7 ? -6 : 0, 0.24, 1.3, 0.8, i % 2 ? STONE : [174, 160, 140]);
@@ -189,7 +202,7 @@ const shipyard = {
     for (const s of [-1, 1]) k.box(s * 27, -3.4, -13.4, 43, 3.4, 0.9, STONE);
     for (let i = 0; i < 5; i++) { k.box(0, -2.7, -9 + i * 3, 6, 0.5, 0.5, OAK); for (const s of [-1, 1]) k.beam([s * 2.6, -2.4, -9 + i * 3], [s * 1.5, -0.6, -9 + i * 3], 0.34, OAK); }
     // The player's ship on its cradle: raw planks wherever the hull is holed, and scaffolding while there is work to do
-    r.mine.clear(); const big = 0.5 * 32 / ({ player: 32, brig: 37, frigate: 46, merchantman: 42 }[myShip()]) * (myShip() === 'player' ? 1 : 1.12), hull = new THREE.Mesh(shapeGeometry(myShip(), 0, 0), solid);
+    r.mine.clear(); const big = 0.5 * 32 / ({ skiff: 32, smack: 32, player: 32, brig: 37, frigate: 46, merchantman: 42 }[myShip()]) * (myShip() === 'player' ? 1 : 1.12), hull = new THREE.Mesh(shapeGeometry(myShip(), 0, 0), solid);
     hull.rotation.y = -Math.PI / 2 + 0.15; hull.scale.setScalar(big); hull.castShadow = hull.receiveShadow = true; hull.position.set(0, -0.9, -3.6); r.mine.add(hull);
     const holes = 10 - hullLeft();
     for (let i = 0; i < holes; i++) { const s = i % 2 ? 1 : -1, z = 2.6 - (i >> 1) * 2.1; k.box(s * (2.05 + (z < 0 ? 0.5 : 0)), -1.1 + (i % 3) * 0.28, z, 0.2, 0.5, 1.5, i % 3 ? [226, 184, 118] : [44, 32, 28], s * (z > 0 ? -0.35 : -0.06), s * -0.5); }

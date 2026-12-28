@@ -13,7 +13,8 @@
 - Quests on the notice board of every tavern, from urgent letters and treasure maps to work no honest captain would take.
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail.
-- A crew that needs food and water, and a ship you can repair and upgrade.
+- A crew that needs food and water, sails faster when morale is high, and likes a musician aboard.
+- A small boat to start with, and bigger ships to earn. Treat the crew badly and they may take yours.
 
 ## How ports grow
 
@@ -24,6 +25,10 @@ Every cargo bought or sold raises a port's trade, and yours count for more than 
 Richer ports are harder to please. An outpost asks for grain, salt and timber; a village adds cloth, a town iron and tea, and a major port spice and pearls. The wealthier the port, the faster it uses its luxuries up. When they run short it stops growing or slips back, so a luxury it is asking for fetches a good price and helps it more than another load of grain.
 
 Small fishing boats work the waters around every lawful port, and there are more of them as it grows. Their catch makes food cheaper and spares the grain stores. They run for harbour when raiders come near, and sinking one makes you notorious.
+
+## Making rum
+
+Some goods are made from others. Low, warm islands grow sugar cane and sell its molasses. Distilleries in other, busier ports turn molasses into rum, with some timber for the fire and the barrels, much as molasses and lumber once crossed the seas between the Caribbean and New England. A distillery short of either slows down, so its rum grows scarce and dear and its molasses fetches a good price. The harbour screen says what it is waiting for.
 
 ## Quests
 
@@ -41,16 +46,45 @@ The notice board in a tavern offers two or three quests at a time, and you can t
 
 A red seal marks where to go, at sea, on the chart and through the spyglass. Letters and contraband are lost if your ship goes down.
 
+## Crew morale
+
+A crew in good spirits trims the sails and works the guns faster. At its best your ship sails 12% faster and reloads 25% faster than usual, and a wretched crew is as much slower. Morale is shown with your other figures, on a scale of 0 to 100, and 50 changes nothing.
+
+Left alone, morale settles at 50. With a musician aboard it settles at 80. Many taverns, larger ports most of all, have a fiddler, piper or drummer looking for a ship for 120 gold. One is enough, and they can be lost in a fight like any other sailor.
+
+Defeating any ship and finishing a quest raise morale for a while, and losing sailors lowers it. These wear it down for as long as they last:
+
+| Cause | What to do about it |
+|---|---|
+| Too much fighting | Rest. One fight does no harm, several in a row do. Weariness passes quickly in port |
+| Unpaid wages | Wages are 2 gold per sailor every 3 minutes at sea. If you cannot pay, you owe the crew until you settle up in a tavern |
+| Stale food | Food starts to go stale after 2.5 minutes at sea. Buy fresh food at a market |
+| Sickness | Stale food makes sailors ill. They cannot work, and recover slowly on fresh food or quickly in port |
+| Short rations, hunger and thirst | Fill up in port |
+| Heavy storms | Sail out of them |
+
+Rum in the hold adds 12. The crew drinks it alongside the water, so the water lasts longer, and lives on it when the water is gone. If you mean to sell it, choose *Keep it for sale* at the rum stand.
+
+The *Sailors* table in a tavern shows what is moving morale and by how much.
+
+### Mutiny
+
+If morale falls to 12 or lower at sea, the crew starts to talk of mutiny, and you have 45 seconds to put it right: reach a port, where the clock stops, or lift morale above 20. Otherwise they take the ship, its refits, the cargo and all but 60 of your gold, and leave you alone in a small boat with some food and water. Your buildings in the ports remain yours, and the law forgets you, since it was looking for the ship.
+
 ## What to spend gold on
 
-**Bigger ships.** Major ports sell them, and take your old ship in part payment. Your crew, cargo and refits come along.
+**Bigger ships.** You set out in a small boat with 100 gold. Every lawful port sells fishing boats, towns also sell sloops, and major ports sell the rest. They take your old ship in part payment. Your crew, cargo and refits come along.
 
 | Ship | Gold | Hull | Cannons | Hold | Crew |
 |---|---|---|---|---|---|
-| Sloop | yours from the start | 100 | 4 | 30 | 16 |
+| Small boat | yours from the start | 40 | none | 8 | 2 |
+| Fishing boat | 300 | 65 | 2 | 16 | 5 |
+| Sloop | 1,000 | 100 | 4 | 30 | 16 |
 | Brig | 2,500 | 170 | 6 | 60 | 22 |
 | Merchantman | 5,500 | 210 | 4 | 130 | 24 |
 | Frigate | 9,000 | 280 | 12 | 70 | 36 |
+
+The small boat has no guns and cannot be refitted, but raiders do not think it worth the trouble.
 
 **Buildings.** In any lawful port, choose *Invest in the port*. What you pay for flies your gold pennant, helps the port grow, and stands even if the port declines.
 
@@ -97,8 +131,8 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 | Path | What is there |
 |---|---|
 | `src/state.js` | Shared game state |
-| `src/world/` | Islands, ports, pathfinding, town plans (`town.js`) and how ports grow (`growth.js`) |
-| `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`) and the update loop |
+| `src/world/` | Islands, ports, pathfinding, town plans (`town.js`), how ports grow (`growth.js`) and where goods are made from others (`industry.js`) |
+| `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`) and the update loop |
 | `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
 | `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |
 | `src/ui/` | HUD and port screens |

@@ -1,22 +1,24 @@
-import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
+import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, RUM, CASK, MAKERS, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
-import { trend, missingLuxuries, fishSupply, hasWork } from '../world/growth.js';
+import { trend, missingLuxuries, fishSupply, hasWork, lacking } from '../world/growth.js';
 import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
 import { view3d } from '../render/view3d.js';
 import { audio } from '../audio.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
+import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST, WAGE, PAY_T, fitHands, staleness, influences, restingMorale, payOwed, drink } from '../sim/morale.js';
 import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
-import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
+import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips, sellsShip } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
-import { buyGoods, sellGoods, hireCrew, buyFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
+import { buyGoods, sellGoods, hireCrew, buyFood, replaceFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
 import { toast } from './toast.js';
 
 const panel = $('panel');
-let cells = {}, shownQuests = '';
+let cells = {}, shownQuests = '', shownMusician = '';
+const musicianKey = () => (state.musician ?? musicianAt(state.docked))?.id;
 
 function harbourScene(p, signs = true) {
   const mLbl = p.pirate ? "Smuggler's Fence" : 'Market';
@@ -57,6 +59,7 @@ function marketScene(p) {
 }
 
 function tavernScene(p) {
+  const looking = !state.musician && musicianAt(state.docked);
   return `<div class="scene-wrap">
     <canvas class="scene-img" data-k="room" data-room="tavern" width="1180" height="664" role="img" aria-label="Harbour Tavern"></canvas>
     <div class="scene-vignette"></div>
@@ -69,7 +72,7 @@ function tavernScene(p) {
     </button>
     <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:48%;width:32%;height:44%">
       <span class="hs-label">${p.pirate ? 'Buccaneers' : 'Sailors'}</span>
-      <span class="hs-sub">Hire crew (${Math.floor(p.crewAvail)} available)</span>
+      <span class="hs-sub">${looking ? `Hire crew, and a ${looking.role} ♪` : `Hire crew (${Math.floor(p.crewAvail)} available)`}</span>
     </button>
     <button type="button" class="hotspot${state.tavSel === 'bard' ? ' active' : ''}" data-tav="bard" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Tavern Bard ♪</span>
@@ -77,6 +80,21 @@ function tavernScene(p) {
     </button>
   </div>`;
 }
+
+/** Why morale is heading where it is, in one line. */
+function moraleReasons() {
+  const list = influences(), to = Math.round(restingMorale());
+  return `Heading for ${to}: 50 to begin with${list.map(([why, n]) => `, ${why} ${n > 0 ? '+' : '−'}${Math.abs(n)}`).join('')}. Victories and quests lift it for a while.`;
+}
+function musicianRow() {
+  const mine = state.musician, m = mine ?? musicianAt(state.docked);
+  const text = mine ? `<b>${m.name}</b>, your ${m.role}, plays the ${m.instrument} for the crew and keeps their spirits up.`
+    : m ? `<b>${m.name}</b>, a ${m.role}, is looking for a ship. Music at sea keeps morale high.${player.crew < player.maxCrew ? '' : ' Your crew is full, so they would take a sailor\'s place.'}`
+    : 'Nobody here plays an instrument just now. Try a larger port, or call again later.';
+  return `<h3 class="quest-mine">Musician</h3>
+    <div class="trade-row"><div class="sub" style="margin:0;flex:1">${text}</div>${m && !mine ? `<button data-act="musician" data-k="musician">Take aboard (${MUSICIAN_COST}g)</button>` : ''}</div>`;
+}
+const percent = (f, more, less) => { const n = Math.round((f - 1) * 100); return n ? `${Math.abs(n)}% ${n > 0 ? more : less}` : 'as usual'; };
 
 function shipyardScene(p) {
   const hullPct = Math.round(clamp(player.hp / player.maxHp, 0, 1) * 100);
@@ -93,7 +111,7 @@ function shipyardScene(p) {
     </button>
     <button type="button" class="hotspot${state.yardSel === 'upgrades' ? ' active' : ''}" data-yard="upgrades" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Shipwright · Upgrades</span>
-      <span class="hs-sub">${sellsShips(p) ? 'Refits & new ships' : `${p.upgrades.length} available here`}</span>
+      <span class="hs-sub">${shipsAt(p).length ? 'Refits & new ships' : `${p.upgrades.length} available here`}</span>
     </button>
   </div>`;
 }
@@ -101,6 +119,8 @@ function shipyardScene(p) {
 /** Buildings there is room for in this port. */
 const plots = p => Object.keys(PATRON).filter(k => p.plan.lots.some(l => l.fund === k));
 const worksLine = p => p.town.works.length ? `<b>Built by you:</b> ${p.town.works.map(k => PATRON[k].label.toLowerCase()).join(', ')}. ` : '';
+/** Ships this yard sells. The two smallest are only offered as a step up. */
+const shipsAt = p => Object.keys(HULLS).filter(k => k !== state.ship && sellsShip(p, k) && HULLS[k].cost > Math.min(HULLS[state.ship].cost, HULLS.sloop.cost));
 function shipCard(k) {
   const h = HULLS[k];
   return `<div class="card quest">
@@ -124,7 +144,8 @@ export function growthReport(p) {
   const short = missingLuxuries(p).map(g => GOODS[g].n.toLowerCase()), list = short.length > 1 ? `${short.slice(0, -1).join(', ')} and ${short.at(-1)}` : short[0];
   const wishes = short.length ? ` ${t.dev > 45 ? 'Its wealthy citizens are' : 'The people are'} short of ${list}, which holds the port back.` : '';
   const fish = fishSupply(t) > 0.6 ? ' Good fishing keeps food cheap.' : '';
-  return `${way} ${trade} and ${raids}.${wishes}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
+  const works = p.produces.filter(g => MAKERS[g]).map(g => { const i = lacking(p, g); return i === null ? ` The ${MAKERS[g]} is busy.` : ` The ${MAKERS[g]} is short of ${GOODS[i].n.toLowerCase()}.`; }).join('');
+  return `${way} ${trade} and ${raids}.${wishes}${works}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
 }
 const ROOM_MS = 1000 / 31;
 let roomDrawn = -1e9;
@@ -174,10 +195,12 @@ export function renderPortPanel() {
     if (state.marketSel === 'prov') {
       drawer = `<h3>Provisions Stand</h3>
         <div class="trade-row">
-          <div class="sub" style="margin:0" data-k="provInfo"></div>
+          <div><div class="sub" style="margin:0" data-k="provInfo"></div>
+            <div class="sub" style="margin:2px 0 0">Rum from the market makes the water last longer and keeps the crew cheerful.</div></div>
           <div>
             <button data-act="prov" data-p="food" data-n="10" data-k="food10"></button>
             <button data-act="prov" data-p="water" data-n="10">+10 Water (${10 * WATER_PRICE}g)</button>
+            <button data-act="freshFood" data-k="freshFood" hidden></button>
             <button data-act="prov" data-p="all" data-n="999" data-k="resupply"></button>
           </div>
         </div>`;
@@ -187,7 +210,9 @@ export function renderPortPanel() {
       const buyBtns = p.pirate ? '' : `<button data-act="buy" data-g="${state.marketSel}" data-n="1">Buy 1</button><button data-act="buy" data-g="${state.marketSel}" data-n="10">Buy 10</button><button data-act="buy" data-g="${state.marketSel}" data-n="999">Buy Max</button> &nbsp;`;
       drawer = `<h3>${g.n} Stand · ${tag}</h3>
         <div class="trade-row">
-          <div class="sub" style="margin:0" data-k="standInfo"></div>
+          <div><div class="sub" style="margin:0" data-k="standInfo"></div>${state.marketSel === RUM ? `
+            <div class="sub" style="margin:2px 0 0">${state.ration ? `Your crew drinks from the rum in your hold, about one every ${Math.round(CASK / (16 * 0.014 * 0.25) / 60)} minutes at sea. It cheers them and spares the water.` : 'The rum in your hold is cargo. The crew only touches it if the water runs out.'}
+            <button data-act="ration">${state.ration ? 'Keep it for sale' : 'Let the crew drink'}</button></div>` : ''}</div>
           <div>
             ${buyBtns}<button data-act="sell" data-g="${state.marketSel}" data-n="1">Sell 1</button><button data-act="sell" data-g="${state.marketSel}" data-n="10">Sell 10</button><button data-act="sell" data-g="${state.marketSel}" data-n="999">Sell All</button>
           </div>
@@ -221,13 +246,17 @@ export function renderPortPanel() {
           <div>
             <div class="sub" style="margin:0" data-k="crewInfo"></div>
             <div class="sub" style="margin:2px 0 0" data-k="crewStatus"></div>
+            <div class="sub" style="margin:2px 0 0" data-k="moraleInfo"></div>
+            <div class="sub" style="margin:2px 0 0" data-k="moraleWhy"></div>
+            <div class="sub" style="margin:2px 0 0" data-k="wageInfo"></div>
           </div>
           <div>
             <button data-act="hire" data-n="1" data-k="hire1"></button>
             <button data-act="hire" data-n="5">Hire 5</button>
             <button data-act="hire" data-n="99">Fill crew</button>
+            <button data-act="payOwed" data-k="payOwed" hidden></button>
           </div>
-        </div>`;
+        </div>${musicianRow()}`;
     }
   } else if (state.portTab === 'shipyard') {
     scene = shipyardScene(p);
@@ -260,10 +289,10 @@ export function renderPortPanel() {
       drawer = `<h3>Shipwright's Workshop · Available Upgrades</h3>` + (p.upgrades.length
         ? `<div class="cards">${upgCards}</div>`
         : `<div class="sub">This small ${STAGES[p.town.stage].n.toLowerCase()} only handles repairs and cannonballs — visit a larger port for ship upgrades.</div>`);
-      drawer += `<h3 class="quest-mine">Ships for sale</h3>` + (sellsShips(p)
-        ? `<div class="sub">You sail a <b>${HULLS[state.ship].label.toLowerCase()}</b>. Prices include what the yard gives you for it. Crew, cargo and refits come along.</div>
-          <div class="cards">${Object.keys(HULLS).filter(k => k !== 'sloop' && k !== state.ship).map(shipCard).join('')}</div>`
-        : `<div class="sub">Only major ports, and ports where you have built a dry dock, sell ships.</div>`);
+      drawer += `<h3 class="quest-mine">Ships for sale</h3>` + (shipsAt(p).length
+        ? `<div class="sub">You sail a <b>${HULLS[state.ship].label.toLowerCase()}</b>. Prices include what the yard gives you for it. Crew, cargo and refits come along.${sellsShips(p) ? '' : ' Major ports sell larger ones.'}</div>
+          <div class="cards">${shipsAt(p).map(shipCard).join('')}</div>`
+        : `<div class="sub">${p.pirate ? 'Nobody sells ships here.' : 'Nothing better than what you sail. Major ports, and ports where you have built a dry dock, sell larger ships.'}</div>`);
     }
   }
 
@@ -287,6 +316,7 @@ export function renderPortPanel() {
         <span>Hold: <b data-k="hold"></b></span>
         <span>Hull: <b data-k="hull"></b></span>
         <span>Crew: <b data-k="crew"></b></span>
+        <span>Morale: <b data-k="morale"></b></span>
         <span>Shot: <b data-k="ammo"></b></span>
         <span>Food: <b data-k="food"></b></span>
         <span>Water: <b data-k="water"></b></span>
@@ -301,7 +331,7 @@ export function renderPortPanel() {
       <div class="p-stage">${scene}</div>
       <div class="p-drawer">${drawer}</div>
     </div>`;
-  cells = {}; shownQuests = boardKey();
+  cells = {}; shownQuests = boardKey(); shownMusician = musicianKey();
   panel.querySelectorAll('[data-k]').forEach(el => { cells[el.dataset.k] = el; });
   refreshPanel();
   animatePort(true);
@@ -333,8 +363,12 @@ export function refreshPanel() {
   if (cells.hold) cells.hold.textContent = `${cargoUsed()} / ${state.hold}`;
   if (cells.hull) cells.hull.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
   if (cells.crew) {
-    cells.crew.textContent = `${player.crew} / ${player.maxCrew}`;
-    cells.crew.className = player.crew < player.maxCrew * 0.5 ? 'warn' : '';
+    cells.crew.textContent = `${player.crew} / ${player.maxCrew}${state.sick ? ` (${state.sick} sick)` : ''}`;
+    cells.crew.className = fitHands(player) < player.maxCrew * 0.5 ? 'warn' : '';
+  }
+  if (cells.morale) {
+    cells.morale.textContent = `${moraleWord()} (${Math.round(state.morale)})`;
+    cells.morale.className = Math.round(state.morale) < 40 ? 'warn' : '';
   }
   if (cells.ammo) {
     cells.ammo.textContent = `${state.ammo} / ${ballCap()}`;
@@ -346,7 +380,7 @@ export function refreshPanel() {
   }
   if (cells.water) {
     cells.water.textContent = `${Math.floor(state.water)} / ${WATER_CAP}`;
-    cells.water.className = state.water < WATER_CAP * 0.2 ? 'warn' : '';
+    cells.water.className = drink() < WATER_CAP * 0.2 ? 'warn' : '';
   }
   if (state.portTab === 'market') {
     if (state.marketSel === 'prov') {
@@ -355,8 +389,12 @@ export function refreshPanel() {
       cells.provInfo.textContent = p.pirate
         ? `Smuggled provisions: Food ${Math.floor(state.food)}/${FOOD_CAP} (${fp}g) · Water ${Math.floor(state.water)}/${WATER_CAP} (${WATER_PRICE}g)`
         : `Uses Grain & Salt: Food ${Math.floor(state.food)}/${FOOD_CAP} (${fp}g) · Water ${Math.floor(state.water)}/${WATER_CAP} (${WATER_PRICE}g)`;
+      cells.freshFood.hidden = staleness() === 0;
+      cells.freshFood.disabled = state.gold < FOOD_CAP * fp;
+      cells.freshFood.textContent = `Throw out stale food, fill with fresh (${FOOD_CAP * fp}g)`;
+      if (staleness() > 0) cells.provInfo.textContent += ' · Your food is going stale';
       cells.food10.textContent = `+10 Food (${10 * fp}g)`;
-      cells.resupply.textContent = allCost > 0 ? `Fill both (${allCost}g)` : 'Provisions full';
+      cells.resupply.textContent = allCost > 0 ? `Fill food and water (${allCost}g)` : 'Provisions full';
     } else if (cells.standInfo) {
       const i = state.marketSel;
       cells.standInfo.textContent = p.pirate
@@ -371,15 +409,22 @@ export function refreshPanel() {
       else if (k === 'tradehouse') el.textContent = `${Math.floor(p.town.purse)} gold set aside for you`;
     }
   } else if (state.portTab === 'tavern') {
+    if (shownMusician !== musicianKey()) return renderPortPanel(); // one moved on or turned up
     if (state.tavSel === 'quests') {
       if (shownQuests !== boardKey()) return renderPortPanel(); // a deadline passed
       refreshDeadlines(cells);
     } else if (state.tavSel === 'crew' && cells.crewInfo) {
       const avail = Math.floor(p.crewAvail);
       cells.crewInfo.textContent = `${p.pirate ? 'Cutthroats' : 'Sailors'} looking for work: ${avail} · ${p.crewCost} gold each`;
-      cells.crewStatus.textContent = player.crew < player.maxCrew * 0.5
+      cells.crewStatus.textContent = fitHands(player) < player.maxCrew * 0.5
         ? 'Your ship is short-handed! Sails, anchor, and cannons are slowed.'
-        : `Current crew: ${player.crew} / ${player.maxCrew} (full efficiency)`;
+        : `Current crew: ${player.crew} / ${player.maxCrew} ${state.sick ? `(${state.sick} sick, resting ashore)` : '(full efficiency)'}`;
+      cells.moraleInfo.textContent = `Morale: ${moraleWord().toLowerCase()} (${Math.round(state.morale)}). Sailing speed ${percent(speedFactor(player), 'faster', 'slower')}, guns reload ${percent(gunFactor(player), 'faster', 'slower')}.`;
+      cells.moraleWhy.textContent = moraleReasons();
+      cells.wageInfo.textContent = `Wages: ${player.crew * WAGE} gold every ${PAY_T / 60} minutes at sea.${state.owed ? ` You owe ${state.owed} gold.` : ''}`;
+      cells.payOwed.hidden = !state.owed; cells.payOwed.disabled = state.gold < 1;
+      cells.payOwed.textContent = `Pay what you owe (${Math.min(state.owed, state.gold)}g)`;
+      if (cells.musician) cells.musician.disabled = state.gold < MUSICIAN_COST;
       cells.hire1.textContent = `Hire 1 (${p.crewCost}g)`;
     } else if (state.tavSel === 'bartender') {
       if (p.pirate && cells.bribe) {
@@ -413,7 +458,7 @@ export function refreshPanel() {
       }
       for (const k of p.upgrades) {
         if (cells['pip_' + k]) cells['pip_' + k].textContent = '●'.repeat(upg[k]) + '○'.repeat(UPG[k].max - upg[k]);
-        if (cells['u_' + k]) cells['u_' + k].textContent = upg[k] >= UPG[k].max ? 'Maxed out' : `Upgrade (${upgCost(p, k)} gold)`;
+        if (cells['u_' + k]) { cells['u_' + k].disabled = !!HULLS[state.ship].open; cells['u_' + k].textContent = HULLS[state.ship].open ? 'Needs a bigger boat' : upg[k] >= UPG[k].max ? 'Maxed out' : `Upgrade (${upgCost(p, k)} gold)`; }
       }
     }
   }
@@ -462,6 +507,16 @@ panel.addEventListener('click', e => {
     return renderPortPanel();
   } else if (act === 'hire') {
     if (hireCrew(p, n) > 0) audio.coin(false);
+  } else if (act === 'ration') {
+    state.ration = !state.ration;
+    renderPortPanel(); return;
+  } else if (act === 'payOwed') {
+    if (payOwed() > 0) { audio.coin(false); toast(state.owed ? `You still owe the crew ${state.owed} gold.` : 'The crew has been paid in full.'); }
+  } else if (act === 'freshFood') {
+    if (replaceFood(p) > 0) audio.coin(false);
+  } else if (act === 'musician') {
+    const m = hireMusician(state.docked);
+    if (m) { audio.coin(false); toast(`${m.name} brings a ${m.instrument} aboard.`); autosave(); renderPortPanel(); return; }
   } else if (act === 'prov') {
     const kind = b.dataset.p;
     let bought = 0;

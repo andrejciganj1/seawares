@@ -4,15 +4,16 @@ import { installDom } from './dom-stub.js';
 
 installDom();
 const { state, upg, setPlayer } = await import('../src/state.js');
+const { G } = await import('../src/config.js');
 const T = await import('../src/trade.js');
 const { buyPrice, sellPrice } = await import('../src/economy.js');
 
 let port, player;
 beforeEach(() => {
-  port = { wants: [], town: { trade: 0, fish: 0 }, stock: Array(8).fill(100), pirate: false, crewAvail: 3, crewCost: 10, upgrades: ['hull', 'hold'] };
-  player = { cargo: Array(8).fill(0), crew: 10, maxCrew: 16, hp: 50, maxHp: 100, cannons: 4, speed: 58 };
+  port = { wants: [], town: { trade: 0, fish: 0 }, stock: Array(G).fill(100), pirate: false, crewAvail: 3, crewCost: 10, upgrades: ['hull', 'hold'] };
+  player = { cargo: Array(G).fill(0), crew: 10, maxCrew: 16, hp: 50, maxHp: 100, cannons: 4, speed: 58 };
   setPlayer(player);
-  Object.assign(state, { gold: 1000, hold: 30, food: 10, water: 10, ammo: 20, notoriety: 0 });
+  Object.assign(state, { ship: 'sloop', gold: 1000, hold: 30, food: 10, water: 10, ammo: 20, notoriety: 0 });
   for (const k in upg) upg[k] = 0;
 });
 
@@ -32,7 +33,7 @@ test('scarcity raises prices', () => {
   assert.ok(buyPrice(port, 0) > before);
 });
 test('buying and selling back at the same port never makes a profit', () => {
-  for (const stock of [1, 5, 15, 40, 100, 300]) for (let g = 0; g < 8; g++) {
+  for (const stock of [1, 5, 15, 40, 100, 300]) for (let g = 0; g < G; g++) {
     port.stock[g] = stock; state.gold = 100000;
     T.sellGoods(port, g, T.buyGoods(port, g, 30));
     assert.ok(state.gold <= 100000, `good ${g} at stock ${stock}`);

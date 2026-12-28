@@ -1,10 +1,11 @@
 import { state, ships, storms, crates, balls, parts, upg, player } from './state.js';
-import { STAGES, HULLS, PATRON } from './config.js';
+import { STAGES, HULLS, PATRON, FIRST_GOODS, G } from './config.js';
 import { ports } from './world/ports.js';
 import { applyTown } from './world/growth.js';
 import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
 import { reveals, restoreReveals } from './render/chart.js';
 import { validQuest } from './sim/quests.js';
+import { validCrew, CREW_START } from './sim/morale.js';
 import { toast } from './ui/toast.js';
 import { $ } from './util.js';
 
@@ -29,6 +30,7 @@ export function serialize() {
     ports: ports.map(p => pick(p, PORT_KEYS)),
     ships: ships.map(s => ({ ...s, wake: undefined, target: ref(s.target), enemy: ref(s.enemy) })),
     storms, crates, reveals, quests: state.quests, ship: state.ship,
+    crew: pick(state, Object.keys(CREW_START)),
   }, round));
 }
 
@@ -38,12 +40,13 @@ function isValid(d) {
       && STATE_KEYS.every(k => typeof d.state[k] === typeof state[k])
       && d.ports.length === ports.length && d.state.docked < ports.length
       && d.ports.every(p => !p.town || TOWN_KEYS.every(k => Number.isFinite(p.town[k])) && !!STAGES[p.town.stage])
-      && d.ports.every((p, i) => p.stock.length === ports[i].stock.length && p.stock.every(Number.isFinite))
+      && d.ports.every(p => p.stock.length >= FIRST_GOODS && p.stock.length <= G && p.stock.every(Number.isFinite))
       && d.ships.length === ships.length
       && d.ships.every((s, i) => s.kind === ships[i].kind && [s.x, s.y, s.a, s.v, s.hp].every(Number.isFinite))
       && (d.ship === undefined || Object.hasOwn(HULLS, d.ship))
       && d.ports.every(p => !p.town?.burnt || Array.isArray(p.town.burnt) && p.town.burnt.every(Number.isInteger) && Number.isFinite(p.town.noted))
       && d.ports.every(p => !p.town?.works || p.town.works.every(k => Object.hasOwn(PATRON, k)) && Number.isFinite(p.town.purse)) // nor did older towns have these
+      && (!d.crew || validCrew(d.crew))
       && d.storms.length === storms.length && Array.isArray(d.crates) && Array.isArray(d.reveals)
       && [d.quests, ...d.ports.map(p => p.offers)].every(list => !list || list.every(validQuest)) // older saves have none
       && Object.keys(upg).every(k => Number.isFinite(d.upg[k]));
@@ -57,7 +60,11 @@ export function restore(d) {
   Object.assign(state, pick(d.state, STATE_KEYS));
   state.quests = d.quests ?? [];
   state.ship = d.ship ?? 'sloop';
+  Object.assign(state, CREW_START, d.crew && pick({ ...CREW_START, ...d.crew }, Object.keys(CREW_START)), { moraleWarned: false }); // older saves lack some or all of it
   for (const k in upg) upg[k] = d.upg[k];
+  // Older saves lack the goods added since
+  d.ports.forEach((p, i) => { p.stock = ports[i].natural.map((n, g) => p.stock[g] ?? n); });
+  d.ships.forEach(s => { s.cargo = Array.from({ length: G }, (_, g) => s.cargo?.[g] ?? 0); });
   d.ports.forEach((p, i) => {
     p.town = { ...ports[i].town, burnt: [], noted: p.town?.dev ?? ports[i].town.dev, ...p.town }; // older saves lack some or all of it
     Object.assign(ports[i], pick({ offers: null, offersAt: 0, ...p }, PORT_KEYS));

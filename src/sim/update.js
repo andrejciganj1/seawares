@@ -1,9 +1,9 @@
-import { WORLD, TAU, BALL_DMG, GOODS, G, HULLS, STAGES, NEEDS, FOOD_CAP, WATER_CAP } from '../config.js';
+import { WORLD, TAU, BALL_DMG, GOODS, HULLS, STAGES, NEEDS, FOOD_CAP, WATER_CAP } from '../config.js';
 import { clamp } from '../util.js';
 import { state, ships, balls, parts, crates, player, keys, shipLen } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { ports, NP } from '../world/ports.js';
-import { growTown, hasWork } from '../world/growth.js';
+import { growTown, hasWork, runMarket } from '../world/growth.js';
 import { audio } from '../audio.js';
 import { ballCap, cargoUsed } from '../economy.js';
 import { playerFire } from '../input.js';
@@ -13,6 +13,8 @@ import { updateBoats, hitBoat } from './fishing.js';
 import { updateBatteries } from './battery.js';
 import { updateQuests } from './quests.js';
 import { damage } from './combat.js';
+import { updateMutiny } from './mutiny.js';
+import { updateMorale, loseSailors, newCrew, drink, quench } from './morale.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
 import { refreshPanel } from '../ui/port.js';
@@ -39,9 +41,7 @@ export function update(dt) {
   state.time += dt;
   state.windA += (Math.sin(state.time * 0.07) * 0.03 + Math.sin(state.time * 0.013 + 2) * 0.02) * dt;
   for (const p of ports) {
-    for (let g = 0; g < G; g++) {
-      p.stock[g] = clamp(p.stock[g] + (p.prodRate[g] - p.consRate[g]) * dt + (p.natural[g] - p.stock[g]) * 0.0012 * dt, 0, p.maxStock);
-    }
+    runMarket(p, dt);
     const moved = growTown(p, dt);
     if (moved && p.visited) toast(`${p.name} has ${moved > 0 ? 'grown into' : 'declined to'} ${STAGES[p.town.stage].n === 'Outpost' ? 'an' : 'a'} ${STAGES[p.town.stage].n}.${moved > 0 ? newWishes(p) : ''}`);
     const fed = clamp((p.stock[0] + p.stock[2]) / 120, 0.25, 1.4);
@@ -53,12 +53,14 @@ export function update(dt) {
   state.ammoWarnT -= dt;
   state.squallWarnT -= dt;
   updateStorms(dt);
+  updateMorale(dt);
+  updateMutiny(dt);
 
   // player
   if (player.dead) {
     state.spyglass = false; state.anchored = false; state.anchorT = 0;
     state.deathT -= dt;
-    if (state.deathT <= 0) { state.gold = Math.floor(state.gold * 0.7); state.notoriety = 0; state.sailLevel = 0; state.food = FOOD_CAP; state.water = WATER_CAP; state.ammo = 20; state.starveT = 0; resetShip(player); toast(`Washed ashore at ${ports[state.lastPort].name}. You lost your cargo and some gold.`); }
+    if (state.deathT <= 0) { state.gold = Math.floor(state.gold * 0.7); state.notoriety = 0; state.sailLevel = 0; state.food = FOOD_CAP; state.water = WATER_CAP; state.ammo = 20; state.starveT = 0; newCrew(); resetShip(player); toast(`Washed ashore at ${ports[state.lastPort].name}. You lost your cargo and some gold.`); }
   } else if (state.docked >= 0) {
     stepShip(player, dt, 0, 0);
     panelT -= dt; if (panelT <= 0) { panelT = 0.5; refreshPanel(); }
@@ -88,20 +90,20 @@ export function update(dt) {
       if (state.squallT >= 2.8) { state.squallT = 0; damage(player, null, 2); }
     } else state.squallT = 0;
     // Crew consumes food & water while at sea
-    const mouths = player.crew * HULLS.sloop.crew / HULLS[state.ship].crew; // bigger ships carry bigger barrels
+    const mouths = player.crew * Math.min(3, HULLS.sloop.crew / HULLS[state.ship].crew); // bigger ships carry bigger barrels, and a few sailors eat little
     state.food = Math.max(0, state.food - mouths * 0.010 * dt);
-    state.water = Math.max(0, state.water - mouths * 0.014 * dt);
-    if ((state.food < FOOD_CAP * 0.15 || state.water < WATER_CAP * 0.15) && state.lowProvWarnT <= 0) {
+    quench(mouths * 0.014 * dt);
+    if ((state.food < FOOD_CAP * 0.15 || drink() < WATER_CAP * 0.15) && state.lowProvWarnT <= 0) {
       state.lowProvWarnT = 25;
-      toast(state.water < state.food ? 'Fresh water is running low!' : 'Food rations are running low!');
+      toast(drink() < state.food ? 'Fresh water is running low!' : 'Food rations are running low!');
     }
-    if (state.food <= 0 || state.water <= 0) {
+    if (state.food <= 0 || drink() <= 0) {
       state.starveT += dt;
       if (state.starveT >= 12) {
         state.starveT = 0;
         if (player.crew > 1) {
-          player.crew--;
-          toast(state.water <= 0 ? 'A crewman succumbed to thirst! Reach a port!' : 'A crewman starved! Reach a port!');
+          const m = loseSailors(1), who = m ? `Your ${m.role} ${m.name}` : 'A crewman';
+          toast(drink() <= 0 ? `${who} succumbed to thirst! Reach a port!` : `${who} starved! Reach a port!`);
         }
       }
     } else state.starveT = 0;

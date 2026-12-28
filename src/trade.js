@@ -3,7 +3,7 @@
 import { FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, HULLS, PATRON } from './config.js';
 import { state, upg, player } from './state.js';
 import { recordTrade, recordDelivery, PLAYER_WEIGHT, hasWork, applyTown } from './world/growth.js';
-import { promised, buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed, shipCost, sellsShips } from './economy.js';
+import { promised, buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed, shipCost, sellsShip } from './economy.js';
 
 const useStock = (p, g, amount) => { p.stock[g] = Math.max(0, p.stock[g] - amount); };
 
@@ -36,10 +36,18 @@ export function hireCrew(p, n) {
 export function buyFood(p, n) {
   const fp = foodPrice(p), can = Math.min(n, Math.ceil(FOOD_CAP - state.food), Math.floor(state.gold / fp));
   if (can <= 0) return 0;
-  state.gold -= can * fp; state.food = Math.min(FOOD_CAP, state.food + can);
+  state.gold -= can * fp;
+  state.foodAge *= state.food / (state.food + can); // fresh food mixes with what is left of the old
+  state.food = Math.min(FOOD_CAP, state.food + can);
   useStock(p, 0, can * 0.15);
   useStock(p, 2, can * 0.08);
   return can;
+}
+/** Throw out food that has gone off and fill the barrels afresh. */
+export function replaceFood(p) {
+  if (state.gold < FOOD_CAP * foodPrice(p)) return 0;
+  state.food = 0;
+  return buyFood(p, FOOD_CAP);
 }
 export function buyWater(n) {
   const can = Math.min(n, Math.ceil(WATER_CAP - state.water), Math.floor(state.gold / WATER_PRICE));
@@ -71,7 +79,7 @@ export function payBribe() {
 }
 export function buyUpgrade(p, k) {
   const cost = upgCost(p, k);
-  if (!p.upgrades.includes(k) || upg[k] >= UPG[k].max || state.gold < cost) return false;
+  if (HULLS[state.ship].open || !p.upgrades.includes(k) || upg[k] >= UPG[k].max || state.gold < cost) return false;
   state.gold -= cost; upg[k]++;
   useStock(p, UPG_MAT[k], 12);
   if (k === 'hull') player.hp += 40;
@@ -87,7 +95,7 @@ export function fitOut() {
 /** Swap ships at a yard, taking crew, cargo and refits along. */
 export function buyShip(p, k) {
   const cost = shipCost(k);
-  if (!sellsShips(p) || k === state.ship || state.gold < cost || cargoUsed() > HULLS[k].hold + upg.hold * 20) return false;
+  if (!sellsShip(p, k) || k === state.ship || state.gold < cost || cargoUsed() > HULLS[k].hold + upg.hold * 20) return false;
   state.gold -= cost; state.ship = k;
   fitOut();
   player.hp = player.maxHp;

@@ -30,7 +30,7 @@ test('a new ship brings its own strengths, and refits, crew and cargo move along
   player.cargo[0] = 40;
   const gold = state.gold;
   assert.ok(T.buyShip(port, 'brig'));
-  assert.equal(gold - state.gold, HULLS.brig.cost);
+  assert.equal(gold - state.gold, HULLS.brig.cost - HULLS.sloop.cost / 2);
   assert.equal(state.hold, HULLS.brig.hold + 20);
   assert.deepEqual([player.crew, player.maxCrew, player.cargo[0], player.hp], [16, HULLS.brig.crew, 40, player.maxHp]);
   const next = state.gold;
@@ -38,7 +38,7 @@ test('a new ship brings its own strengths, and refits, crew and cargo move along
   assert.equal(next - state.gold, HULLS.frigate.cost - HULLS.brig.cost / 2);
 });
 test('ships are not sold for too little gold, twice, with too much cargo aboard, or at small ports and coves', () => {
-  state.gold = HULLS.brig.cost - 1; assert.equal(T.buyShip(port, 'brig'), false);
+  state.gold = E.shipCost('brig') - 1; assert.equal(T.buyShip(port, 'brig'), false);
   state.gold = 50000; assert.ok(T.buyShip(port, 'merchantman')); assert.equal(T.buyShip(port, 'merchantman'), false);
   player.cargo[0] = 120; assert.equal(T.buyShip(port, 'frigate'), false);
   player.cargo[0] = 0;
