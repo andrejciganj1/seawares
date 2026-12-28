@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "seaware",
+      "name": "seawares",
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "8377"],
       "port": 8377
