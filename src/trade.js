@@ -2,6 +2,7 @@
 // and returns how much was actually traded (0 or false when nothing happened).
 import { FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, KIND } from './config.js';
 import { state, upg, player } from './state.js';
+import { recordTrade, PLAYER_WEIGHT } from './world/growth.js';
 import { buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed } from './economy.js';
 
 const useStock = (p, g, amount) => { p.stock[g] = Math.max(0, p.stock[g] - amount); };
@@ -13,6 +14,7 @@ export function buyGoods(p, g, n) {
     if (state.gold < c || p.stock[g] < 1 || cargoUsed() >= state.hold) break;
     state.gold -= c; p.stock[g] -= 1; player.cargo[g]++; moved++;
   }
+  recordTrade(p, moved, PLAYER_WEIGHT);
   return moved;
 }
 export function sellGoods(p, g, n) {
@@ -20,6 +22,7 @@ export function sellGoods(p, g, n) {
   while (n-- > 0 && player.cargo[g] >= 1) {
     state.gold += sellPrice(p, g); p.stock[g] += 1; player.cargo[g]--; moved++;
   }
+  recordTrade(p, moved, PLAYER_WEIGHT);
   return moved;
 }
 export function hireCrew(p, n) {

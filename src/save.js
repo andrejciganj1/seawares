@@ -1,5 +1,7 @@
 import { state, ships, storms, crates, balls, parts, upg, player } from './state.js';
+import { STAGES } from './config.js';
 import { ports } from './world/ports.js';
+import { applyTown } from './world/growth.js';
 import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
 import { reveals, restoreReveals } from './render/chart.js';
 import { toast } from './ui/toast.js';
@@ -9,7 +11,8 @@ import { $ } from './util.js';
 const STATE_KEYS = ['windA', 'time', 'gold', 'hold', 'notoriety', 'docked', 'lastPort', 'deathT', 'sailLevel',
   'anchored', 'anchorT', 'anchorTarget', 'food', 'water', 'ammo', 'starveT', 'squallT'];
 // The rest of each port is regenerated from the seed.
-const PORT_KEYS = ['stock', 'crewAvail', 'charted', 'visited', 'chartBought'];
+const PORT_KEYS = ['town', 'stock', 'crewAvail', 'charted', 'visited', 'chartBought'];
+const TOWN_KEYS = ['dev', 'peak', 'trade', 'raid', 'stage'];
 const AUTOSAVE_MS = 30000;
 
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
@@ -33,6 +36,7 @@ function isValid(d) {
     return d.v === SAVE_VERSION && d.seed === SEED
       && STATE_KEYS.every(k => typeof d.state[k] === typeof state[k])
       && d.ports.length === ports.length && d.state.docked < ports.length
+      && d.ports.every(p => !p.town || TOWN_KEYS.every(k => Number.isFinite(p.town[k])) && !!STAGES[p.town.stage])
       && d.ports.every((p, i) => p.stock.length === ports[i].stock.length && p.stock.every(Number.isFinite))
       && d.ships.length === ships.length
       && d.ships.every((s, i) => s.kind === ships[i].kind && [s.x, s.y, s.a, s.v, s.hp].every(Number.isFinite))
@@ -47,7 +51,11 @@ export function restore(d) {
   d = structuredClone(d);
   Object.assign(state, pick(d.state, STATE_KEYS));
   for (const k in upg) upg[k] = d.upg[k];
-  d.ports.forEach((p, i) => Object.assign(ports[i], pick(p, PORT_KEYS)));
+  d.ports.forEach((p, i) => {
+    p.town ??= ports[i].town; // saved before ports could grow
+    Object.assign(ports[i], pick(p, PORT_KEYS));
+    if (!ports[i].pirate) applyTown(ports[i]);
+  });
   d.ships.forEach((s, i) => Object.assign(ships[i], s, { wake: [], target: ships[s.target] ?? null, enemy: ships[s.enemy] ?? null }));
   d.storms.forEach((s, i) => Object.assign(storms[i], s));
   crates.splice(0, crates.length, ...d.crates);

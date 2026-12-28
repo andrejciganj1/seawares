@@ -132,7 +132,7 @@ export const bushSpr = (() => {
   return c;
 })();
 
-// Pre-rendered painterly colonial harbour buildings (3 terracotta variants + 2 weathered pirate shacks)
+// Weathered shed at the mine
 function mkHouseSpr(wall, roofLit, roofDark, ridge, isPirate) {
   const c = document.createElement('canvas'); c.width = c.height = 48;
   const g = c.getContext('2d');
@@ -166,15 +166,8 @@ function mkHouseSpr(wall, roofLit, roofDark, ridge, isPirate) {
   g.strokeRect(8.5, 10.5, 28, 23);
   return c;
 }
-export const houseSprs = [
-  mkHouseSpr('#f0dfc0', '#d96c45', '#a64228', '#f0a06a', false),
-  mkHouseSpr('#ead2aa', '#c95c38', '#8f3620', '#e6905c', false),
-  mkHouseSpr('#f5e8cc', '#c87e3c', '#945622', '#e8b068', false)
-];
-export const pirateHouseSprs = [
-  mkHouseSpr('#7a5b3e', '#5a4332', '#3a2a20', '#8c6b4e', true),
-  mkHouseSpr('#6c523c', '#6a3c2c', '#45241a', '#965c42', true)
-];
+const mineShed =
+mkHouseSpr('#7a5b3e', '#5a4332', '#3a2a20', '#8c6b4e', true);
 
 // Pre-rendered painterly top-down Iron Mine & Quarry sprite (terraced rock pit, tunnel adit, rail tracks, ore heap & shed)
 export const mineSpr = (() => {
@@ -253,6 +246,6 @@ export const mineSpr = (() => {
   }
 
   // Small weathered timber mine shed on the upper-right rim
-  g.drawImage(pirateHouseSprs[0], 56, 12, 24, 24);
+  g.drawImage(mineShed, 56, 12, 24, 24);
   return c;
 })();
