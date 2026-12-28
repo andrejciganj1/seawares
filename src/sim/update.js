@@ -125,10 +125,13 @@ export function update(dt) {
       if (!isLand(b.x + nx * push, b.y + ny * push)) { b.x += nx * push; b.y += ny * push; }
       const rvx = Math.cos(a.a) * a.v - Math.cos(b.a) * b.v, rvy = Math.sin(a.a) * a.v - Math.sin(b.a) * b.v;
       const impact = Math.max(Math.abs(rvx * nx + rvy * ny), Math.max(Math.abs(a.v), Math.abs(b.v)) * 0.5);
+      // Whoever was sailing into the other is to blame. Raiders are fair game either way, so sinking one always counts.
+      const aDrive = (Math.cos(a.a) * nx + Math.sin(a.a) * ny) * a.v, bDrive = -(Math.cos(b.a) * nx + Math.sin(b.a) * ny) * b.v;
+      const byB = bDrive >= aDrive || a.kind === 'raider' ? b : null, byA = aDrive >= bDrive || b.kind === 'raider' ? a : null;
       a.v *= 0.55; b.v *= 0.55;
       if (impact > 6) {
-        if (a.bumpT <= 0) { a.bumpT = 0.55; damage(a, b, Math.max(2, Math.round(impact * 0.14 * (lb / la)))); }
-        if (!b.dead && b.bumpT <= 0) { b.bumpT = 0.55; damage(b, a, Math.max(2, Math.round(impact * 0.14 * (la / lb)))); }
+        if (a.bumpT <= 0) { a.bumpT = 0.55; damage(a, byB, Math.max(2, Math.round(impact * 0.14 * (lb / la)))); }
+        if (!b.dead && b.bumpT <= 0) { b.bumpT = 0.55; damage(b, byA, Math.max(2, Math.round(impact * 0.14 * (la / lb)))); }
       }
     }
   }

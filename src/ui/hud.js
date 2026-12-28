@@ -10,6 +10,7 @@ let lastStats = '';
 $('seed').textContent = 'seed ' + SEED;
 
 export function updateHud() {
+  document.body.classList.toggle('overlay', state.showMap || state.spyglass); // clears the HUD off the chart and spyglass
   const wanted = state.notoriety >= 40;
   const shortHanded = player.crew < player.maxCrew * 0.5;
   const sailTxt = state.anchorT > 0 ? (state.anchorTarget ? 'dropping anchor…' : 'weighing anchor…')

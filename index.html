@@ -16,6 +16,8 @@
   #toast { z-index: 30; top: 16px; left: 50%; transform: translateX(-50%); font-size: 14.5px; transition: opacity 0.3s; opacity: 0; border-color: rgba(232,195,116,0.55); }
   #hint { bottom: 74px; left: 50%; transform: translateX(-50%); font-size: 14.5px; display: none; border-color: rgba(232,195,116,0.55); }
   #paused { display: none; top: 30%; left: 50%; transform: translateX(-50%); font: 20px Georgia, serif; color: #f6ead0; padding: 14px 26px; pointer-events: auto; cursor: pointer; border-color: rgba(232,195,116,0.7); z-index: 10; }
+  .overlay #stats, .overlay #help, .overlay #hint, .overlay #menu, .overlay #fps { visibility: hidden; }
+  .overlay #paused { top: 14px; left: 14px; transform: none; font-size: 13.5px; padding: 9px 13px; }
   #menu { position: fixed; top: 14px; right: 114px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
   #menu .hud { position: static; padding: 6px 13px; pointer-events: auto; cursor: pointer; font-family: inherit; color: #f3e8ce; user-select: none; letter-spacing: 0.3px; }
   #menu .hud:hover { background: rgba(34, 28, 22, 0.9); border-color: rgba(232,195,116,0.7); }
