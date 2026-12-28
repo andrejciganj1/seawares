@@ -11,6 +11,7 @@ import { rememberPositions, drawBetweenSteps } from './render/interpolate.js';
 import { setPaused } from './pause.js';
 import { restore, initSaves } from './save.js';
 import { savedGame } from './session.js';
+import { updateDeckMusic } from './music/index.js';
 import { loadView } from './render/view3d.js';
 
 const fpsEl = $('fps');
@@ -34,6 +35,7 @@ function frame(now) {
     rememberPositions();
     update(STEP);
   }
+  updateDeckMusic();
   updateToast(rawDt);
   if (state.docked < 0) { drawBetweenSteps(state.paused ? 1 : pending / STEP, STEP, render); updateHud(); } else animatePort(); // the port panel is opaque and covers everything
   requestAnimationFrame(frame);

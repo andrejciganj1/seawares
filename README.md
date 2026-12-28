@@ -50,7 +50,7 @@ A red seal marks where to go, at sea, on the chart and through the spyglass. Let
 
 A crew in good spirits trims the sails and works the guns faster. At its best your ship sails 12% faster and reloads 25% faster than usual, and a wretched crew is as much slower. Morale is shown with your other figures, on a scale of 0 to 100, and 50 changes nothing.
 
-Left alone, morale settles at 50. With a musician aboard it settles at 80. Many taverns, larger ports most of all, have a fiddler, piper or drummer looking for a ship for 120 gold. One is enough, and they can be lost in a fight like any other sailor.
+Left alone, morale settles at 50. With a musician aboard it settles at 80. Many taverns, larger ports most of all, have a fiddler, piper or drummer looking for a ship for 120 gold. One is enough, and they can be lost in a fight like any other sailor. You hear them play on deck now and then.
 
 Defeating any ship and finishing a quest raise morale for a while, and losing sailors lowers it. These wear it down for as long as they last:
 
@@ -126,7 +126,7 @@ Run the tests with `npm test` (needs Node.js 22 or later).
 
 ## How it is built
 
-Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to install. The 3D drawing uses [three.js](https://threejs.org), which is included in `vendor/`. All sound is generated in code.
+Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to install. The 3D drawing uses [three.js](https://threejs.org), which is included in `vendor/`. Sound effects are generated in code, and the music is played from notes with a few recorded instruments.
 
 | Path | What is there |
 |---|---|
@@ -135,9 +135,14 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 | `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`) and the update loop |
 | `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
 | `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |
+| `src/music/` | The tunes as notes (`songs.js`), the band that plays them (`player.js`) and which tune plays where (`index.js`) |
 | `src/ui/` | HUD and port screens |
 | `src/trade.js`, `src/economy.js` | Trading rules and prices |
 | `src/save.js`, `src/session.js` | Saving and loading |
+
+## Music
+
+Ten original tunes in the style of about 1650 to 1725: three for the sea, four for taverns and three for pirate coves. Every tavern's bard knows a different set. The instruments in `src/music/samples.mp3` come from the MuseScore General SoundFont, used under the MIT License. See [its notices](src/music/SAMPLES-LICENSE.md).
 
 ## Artwork
 

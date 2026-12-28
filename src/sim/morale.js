@@ -158,5 +158,5 @@ const validMusician = m => m === null || [m.id, m.name].every(v => typeof v === 
 
 export const validCrew = c => validMusician(c.musician ?? null) && Object.entries(CREW_START).every(([k, v]) => k === 'musician' || c[k] === undefined || (typeof v === 'number' ? Number.isFinite(c[k]) && c[k] >= 0 || k === 'sickT' && Number.isFinite(c[k]) : typeof c[k] === typeof v));
 
-/** For music at sea: the instrument being played on deck ('fiddle', 'pipe' or 'drum'), or null when nobody plays. */
+/** The instrument being played on deck ('fiddle', 'pipe' or 'drum'), or null when nobody plays. */
 export const deckMusic = () => state.musician && !player.dead && state.docked < 0 && !state.paused ? state.musician.instrument : null;

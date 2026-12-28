@@ -7,6 +7,7 @@ import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
 import { view3d } from '../render/view3d.js';
 import { audio } from '../audio.js';
+import { playTavern, stopTavern, tavernTune } from '../music/index.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
 import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST, WAGE, PAY_T, fitHands, staleness, influences, restingMorale, payOwed, drink } from '../sim/morale.js';
 import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
@@ -76,7 +77,7 @@ function tavernScene(p) {
     </button>
     <button type="button" class="hotspot${state.tavSel === 'bard' ? ' active' : ''}" data-tav="bard" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Tavern Bard ♪</span>
-      <span class="hs-sub">Click to switch sea shanty</span>
+      <span class="hs-sub">Click for another tune</span>
     </button>
   </div>`;
 }
@@ -237,7 +238,7 @@ export function renderPortPanel() {
     } else if (state.tavSel === 'bard') {
       drawer = `<h3>The Tavern Bard</h3>
         <div class="trade-row">
-          <div class="sub" style="margin:0">Playing a lively sea shanty by the hearth. Click the bard or button to switch tunes.</div>
+          <div class="sub" style="margin:0">Playing <b>${tavernTune(state.docked).title}</b> by the hearth. ${tavernTune(state.docked).about}</div>
           <div><button data-act="nextTune">Play another tune ♪</button></div>
         </div>`;
     } else {
@@ -464,14 +465,14 @@ export function refreshPanel() {
   }
 }
 
-export function closePanel() { state.docked = -1; panel.style.display = 'none'; audio.stopTavernMusic(); autosave(); }
+export function closePanel() { state.docked = -1; panel.style.display = 'none'; stopTavern(); autosave(); }
 panel.addEventListener('click', e => {
   if (state.docked < 0) return;
   const tabEl = e.target.closest('[data-tab]');
   if (tabEl) {
     state.portTab = tabEl.dataset.tab;
-    if (state.portTab === 'tavern') audio.startTavernMusic(false);
-    else audio.stopTavernMusic();
+    if (state.portTab === 'tavern') playTavern(state.docked);
+    else stopTavern();
     renderPortPanel();
     return;
   }
@@ -480,7 +481,7 @@ panel.addEventListener('click', e => {
   const tEl = e.target.closest('[data-tav]');
   if (tEl) {
     state.tavSel = tEl.dataset.tav;
-    if (state.tavSel === 'bard') audio.startTavernMusic(true);
+    if (state.tavSel === 'bard') playTavern(state.docked, true);
     renderPortPanel();
     return;
   }
@@ -490,7 +491,7 @@ panel.addEventListener('click', e => {
   if (!b) return;
   const p = ports[state.docked], act = b.dataset.act;
   if (act === 'close') return closePanel();
-  if (act === 'nextTune') { audio.startTavernMusic(true); return; }
+  if (act === 'nextTune') { playTavern(state.docked, true); return renderPortPanel(); }
   const n = +b.dataset.n;
   if (act === 'save') { saveGame(); return; }
   if (act === 'buy' || act === 'sell') {
