@@ -11,6 +11,7 @@ import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { damage } from './combat.js';
 import { launchBoats } from './fishing.js';
+import { speedFactor } from './morale.js';
 import { stormAt } from './storms.js';
 
 export function crewFactor(s) {
@@ -138,7 +139,7 @@ export function stepShip(s, dt, turn, sail) {
   const cosW = Math.cos(angDiff(s.a, state.windA));
   const wf = (0.38 + 0.62 * (0.5 + 0.5 * cosW)) * (1 + stInt * (0.65 * cosW + 0.18));
   if (isAnchored) s.v += clamp(-s.v, -95 * dt, 95 * dt);
-  else s.v += clamp(s.speed * wf * s.sailNow - s.v, -50 * dt, 35 * dt);
+  else s.v += clamp(s.speed * speedFactor(s) * wf * s.sailNow - s.v, -50 * dt, 35 * dt);
   const chop = stInt > 0 && !isAnchored ? Math.sin(state.time * 2.4 + s.x * 0.015) * stInt * 0.36 : 0;
   s.a += (turn * 1.5 * (isAnchored ? 0 : (0.35 + 0.65 * Math.min(1, Math.abs(s.v) / 50))) + chop) * dt;
   const c = Math.cos(s.a), sn = Math.sin(s.a);

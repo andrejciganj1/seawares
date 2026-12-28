@@ -5,6 +5,7 @@ import { applyTown } from './world/growth.js';
 import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
 import { reveals, restoreReveals } from './render/chart.js';
 import { validQuest } from './sim/quests.js';
+import { validMusician, START_MORALE } from './sim/morale.js';
 import { toast } from './ui/toast.js';
 import { $ } from './util.js';
 
@@ -29,6 +30,7 @@ export function serialize() {
     ports: ports.map(p => pick(p, PORT_KEYS)),
     ships: ships.map(s => ({ ...s, wake: undefined, target: ref(s.target), enemy: ref(s.enemy) })),
     storms, crates, reveals, quests: state.quests, ship: state.ship,
+    crew: pick(state, ['morale', 'musician', 'lastMusician']),
   }, round));
 }
 
@@ -44,6 +46,7 @@ function isValid(d) {
       && (d.ship === undefined || Object.hasOwn(HULLS, d.ship))
       && d.ports.every(p => !p.town?.burnt || Array.isArray(p.town.burnt) && p.town.burnt.every(Number.isInteger) && Number.isFinite(p.town.noted))
       && d.ports.every(p => !p.town?.works || p.town.works.every(k => Object.hasOwn(PATRON, k)) && Number.isFinite(p.town.purse)) // nor did older towns have these
+      && (!d.crew || Number.isFinite(d.crew.morale) && typeof d.crew.lastMusician === 'string' && validMusician(d.crew.musician))
       && d.storms.length === storms.length && Array.isArray(d.crates) && Array.isArray(d.reveals)
       && [d.quests, ...d.ports.map(p => p.offers)].every(list => !list || list.every(validQuest)) // older saves have none
       && Object.keys(upg).every(k => Number.isFinite(d.upg[k]));
@@ -57,6 +60,7 @@ export function restore(d) {
   Object.assign(state, pick(d.state, STATE_KEYS));
   state.quests = d.quests ?? [];
   state.ship = d.ship ?? 'sloop';
+  Object.assign(state, d.crew ?? { morale: START_MORALE, musician: null, lastMusician: '' }, { moraleWarned: false });
   for (const k in upg) upg[k] = d.upg[k];
   d.ports.forEach((p, i) => {
     p.town = { ...ports[i].town, burnt: [], noted: p.town?.dev ?? ports[i].town.dev, ...p.town }; // older saves lack some or all of it

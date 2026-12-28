@@ -13,7 +13,8 @@
 - Quests on the notice board of every tavern, from urgent letters and treasure maps to work no honest captain would take.
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail.
-- A crew that needs food and water, and a ship you can repair and upgrade.
+- A crew that needs food and water, sails faster when morale is high, and likes a musician aboard.
+- A ship you can repair and upgrade.
 
 ## How ports grow
 
@@ -40,6 +41,14 @@ The notice board in a tavern offers two or three quests at a time, and you can t
 | Merchants (coves) | Sink them, and live with the consequences |
 
 A red seal marks where to go, at sea, on the chart and through the spyglass. Letters and contraband are lost if your ship goes down.
+
+## Crew morale
+
+A crew in good spirits trims the sails and works the guns faster. At its best your ship sails 12% faster and reloads 25% faster than usual, and a wretched crew is as much slower. Morale is shown with your other figures, on a scale of 0 to 100, and 50 changes nothing.
+
+Left alone, morale settles at 50. With a musician aboard it settles at 80. Many taverns, larger ports most of all, have a fiddler, piper or drummer looking for a ship for 120 gold. One is enough, and they can be lost in a fight like any other sailor.
+
+Sinking raiders and finishing quests raise morale for a while. Losing sailors, running short of food or water, and heavy storms lower it.
 
 ## What to spend gold on
 
@@ -98,7 +107,7 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 |---|---|
 | `src/state.js` | Shared game state |
 | `src/world/` | Islands, ports, pathfinding, town plans (`town.js`) and how ports grow (`growth.js`) |
-| `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`) and the update loop |
+| `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`) and the update loop |
 | `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
 | `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |
 | `src/ui/` | HUD and port screens |

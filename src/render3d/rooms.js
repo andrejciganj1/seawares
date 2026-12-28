@@ -6,6 +6,7 @@ import { clamp } from '../util.js';
 import { h2 } from '../random.js';
 import { ballCap, sellsShips } from '../economy.js';
 import { offersAt } from '../sim/quests.js';
+import { musicianAt } from '../sim/morale.js';
 import { ports } from '../world/ports.js';
 import { R, fit, skyDome } from './renderer.js';
 import { makeWater } from './water.js';
@@ -105,8 +106,14 @@ const market = {
 
 // --- Tavern ---
 const SEATS = [[-2.3, 1.7, 2.4], [2.4, 1.5, -2.3], [-2.9, -0.2, 1.6], [2.9, -0.4, -1.6], [-1.2, -2.1, 0.4], [1.2, -2.1, -0.4], [0.05, -2.3, 0], [-3.4, -2.4, 0.9]];
+const lookingForShip = p => state.musician ? null : musicianAt(ports.indexOf(p));
+const INSTRUMENTS = {
+  fiddle(k) { k.ball(0.32, 1.95, 0.95, 0.24, 0.36, 0.12, [176, 96, 46]); k.ball(0.32, 2.32, 0.95, 0.19, 0.24, 0.11, [176, 96, 46]); k.beam([0.32, 2.4, 0.97], [0.32, 3.15, 0.97], 0.08, OAK); k.beam([-0.4, 1.8, 1.12], [0.75, 2.3, 1.12], 0.05, PALE); },
+  pipe(k) { k.beam([0, 2.88, 0.36], [0, 1.9, 1.05], 0.12, PALE); k.tube(0, 1.82, 1.08, 0.13, 0.1, BRASS); },
+  drum(k) { k.tube(0, 1.45, 0.95, 0.5, 0.7, [150, 52, 42]); k.tube(0, 2.13, 0.95, 0.53, 0.09, [240, 228, 200]); k.tube(0, 1.42, 0.95, 0.53, 0.09, BRASS); for (const s of [-1, 1]) k.beam([s * 0.3, 2.1, 0.85], [s * 0.1, 2.5, 1.35], 0.06, PALE); },
+};
 const tavern = {
-  key: p => [p.pirate, Math.min(8, Math.floor(p.crewAvail)), offersAt(ports.indexOf(p)).length].join(),
+  key: p => [p.pirate, Math.min(8, Math.floor(p.crewAvail)), offersAt(ports.indexOf(p)).length, lookingForShip(p)?.id].join(),
   make() {
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(43, 16 / 9, 0.5, 120), puffs = new Puffs(400);
     cam.position.set(0, 6.4, 17); cam.lookAt(0, 3.9, -4); scene.background = new THREE.Color(0x120c08);
@@ -145,6 +152,9 @@ const tavern = {
       if (i < 6) k.mug(x * 0.62, 1.87, -0.2 + (z + 0.2) * 0.42);
     }
     for (const [x, z] of [[-0.5, 0.2], [0.3, -0.5], [0.6, 0.5]]) { k.candle(x, 1.87, z); g.ball(x, 2.5, z, 0.08, 0.17, 0.08, FLAME); }
+    // A musician looking for a ship, by the table with their instrument
+    const hopeful = lookingForShip(p);
+    if (hopeful) k.at(4.5, 0, 2.4, -0.35, s => { s.person(0, 0, 0, 0, { coat: [128, 50, 62], legs: [62, 58, 70], hat: 'tricorn', hatCol: [58, 44, 60], hair: [120, 80, 46], pose: 'work' }); INSTRUMENTS[hopeful.instrument](s); });
     // Hearth, and a barrel for the bard
     k.box(12.2, 0, -3, 2, 11.2, 6.4, [150, 138, 122]); k.box(11, 0, -5.6, 1.6, 5, 1.1, STONE); k.box(11, 0, -0.5, 1.6, 5, 1.1, STONE); k.box(10.9, 4.7, -3, 2, 1, 6.6, STONE); k.box(10.6, 5.7, -3, 2.4, 0.32, 7, OAK); k.box(11.16, 0.02, -3, 0.12, 4.7, 4, [38, 28, 24]); k.box(10, 0, -3, 2.8, 0.22, 6, STONE);
     for (let i = 0; i < 14; i++) k.box(11.12, 0.5 + (i % 7) * 1.55 + 0.1, i < 7 ? -6 : 0, 0.24, 1.3, 0.8, i % 2 ? STONE : [174, 160, 140]);

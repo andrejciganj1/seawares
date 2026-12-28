@@ -18,6 +18,7 @@ import { recordTrade, recordDelivery, recordRaiderSunk, PLAYER_WEIGHT } from '..
 import { sellPrice, cargoUsed } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { audio } from '../audio.js';
+import { cheer, CHEER } from './morale.js';
 import { toast } from '../ui/toast.js';
 import { newRoam } from './ships.js';
 
@@ -184,6 +185,7 @@ export function abandonQuest(id) {
 function finish(q) {
   drop(q);
   state.gold += q.reward;
+  cheer(CHEER.quest);
   audio.coin(true);
   toast(`Quest complete: ${describe(q).title}. You earned ${q.reward} gold.`);
 }

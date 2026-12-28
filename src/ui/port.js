@@ -8,6 +8,7 @@ import { drawHarbour } from '../render/harbour.js';
 import { view3d } from '../render/view3d.js';
 import { audio } from '../audio.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
+import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST } from '../sim/morale.js';
 import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
 import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
 import { revealChart } from '../render/chart.js';
@@ -16,7 +17,8 @@ import { buyGoods, sellGoods, hireCrew, buyFood, buyWater, buyShot, repairHull, 
 import { toast } from './toast.js';
 
 const panel = $('panel');
-let cells = {}, shownQuests = '';
+let cells = {}, shownQuests = '', shownMusician = '';
+const musicianKey = () => (state.musician ?? musicianAt(state.docked))?.id;
 
 function harbourScene(p, signs = true) {
   const mLbl = p.pirate ? "Smuggler's Fence" : 'Market';
@@ -57,6 +59,7 @@ function marketScene(p) {
 }
 
 function tavernScene(p) {
+  const looking = !state.musician && musicianAt(state.docked);
   return `<div class="scene-wrap">
     <canvas class="scene-img" data-k="room" data-room="tavern" width="1180" height="664" role="img" aria-label="Harbour Tavern"></canvas>
     <div class="scene-vignette"></div>
@@ -69,7 +72,7 @@ function tavernScene(p) {
     </button>
     <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:48%;width:32%;height:44%">
       <span class="hs-label">${p.pirate ? 'Buccaneers' : 'Sailors'}</span>
-      <span class="hs-sub">Hire crew (${Math.floor(p.crewAvail)} available)</span>
+      <span class="hs-sub">${looking ? `Hire crew, and a ${looking.role} ♪` : `Hire crew (${Math.floor(p.crewAvail)} available)`}</span>
     </button>
     <button type="button" class="hotspot${state.tavSel === 'bard' ? ' active' : ''}" data-tav="bard" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Tavern Bard ♪</span>
@@ -77,6 +80,16 @@ function tavernScene(p) {
     </button>
   </div>`;
 }
+
+function musicianRow() {
+  const mine = state.musician, m = mine ?? musicianAt(state.docked);
+  const text = mine ? `<b>${m.name}</b>, your ${m.role}, plays the ${m.instrument} for the crew and keeps their spirits up.`
+    : m ? `<b>${m.name}</b>, a ${m.role}, is looking for a ship. Music at sea keeps morale high.${player.crew < player.maxCrew ? '' : ' Your crew is full, so they would take a sailor\'s place.'}`
+    : 'Nobody here plays an instrument just now. Try a larger port, or call again later.';
+  return `<h3 class="quest-mine">Musician</h3>
+    <div class="trade-row"><div class="sub" style="margin:0;flex:1">${text}</div>${m && !mine ? `<button data-act="musician" data-k="musician">Take aboard (${MUSICIAN_COST}g)</button>` : ''}</div>`;
+}
+const percent = (f, more, less) => { const n = Math.round((f - 1) * 100); return n ? `${Math.abs(n)}% ${n > 0 ? more : less}` : 'as usual'; };
 
 function shipyardScene(p) {
   const hullPct = Math.round(clamp(player.hp / player.maxHp, 0, 1) * 100);
@@ -221,13 +234,14 @@ export function renderPortPanel() {
           <div>
             <div class="sub" style="margin:0" data-k="crewInfo"></div>
             <div class="sub" style="margin:2px 0 0" data-k="crewStatus"></div>
+            <div class="sub" style="margin:2px 0 0" data-k="moraleInfo"></div>
           </div>
           <div>
             <button data-act="hire" data-n="1" data-k="hire1"></button>
             <button data-act="hire" data-n="5">Hire 5</button>
             <button data-act="hire" data-n="99">Fill crew</button>
           </div>
-        </div>`;
+        </div>${musicianRow()}`;
     }
   } else if (state.portTab === 'shipyard') {
     scene = shipyardScene(p);
@@ -287,6 +301,7 @@ export function renderPortPanel() {
         <span>Hold: <b data-k="hold"></b></span>
         <span>Hull: <b data-k="hull"></b></span>
         <span>Crew: <b data-k="crew"></b></span>
+        <span>Morale: <b data-k="morale"></b></span>
         <span>Shot: <b data-k="ammo"></b></span>
         <span>Food: <b data-k="food"></b></span>
         <span>Water: <b data-k="water"></b></span>
@@ -301,7 +316,7 @@ export function renderPortPanel() {
       <div class="p-stage">${scene}</div>
       <div class="p-drawer">${drawer}</div>
     </div>`;
-  cells = {}; shownQuests = boardKey();
+  cells = {}; shownQuests = boardKey(); shownMusician = musicianKey();
   panel.querySelectorAll('[data-k]').forEach(el => { cells[el.dataset.k] = el; });
   refreshPanel();
   animatePort(true);
@@ -335,6 +350,10 @@ export function refreshPanel() {
   if (cells.crew) {
     cells.crew.textContent = `${player.crew} / ${player.maxCrew}`;
     cells.crew.className = player.crew < player.maxCrew * 0.5 ? 'warn' : '';
+  }
+  if (cells.morale) {
+    cells.morale.textContent = `${moraleWord()} (${Math.round(state.morale)})`;
+    cells.morale.className = Math.round(state.morale) < 40 ? 'warn' : '';
   }
   if (cells.ammo) {
     cells.ammo.textContent = `${state.ammo} / ${ballCap()}`;
@@ -371,6 +390,7 @@ export function refreshPanel() {
       else if (k === 'tradehouse') el.textContent = `${Math.floor(p.town.purse)} gold set aside for you`;
     }
   } else if (state.portTab === 'tavern') {
+    if (shownMusician !== musicianKey()) return renderPortPanel(); // one moved on or turned up
     if (state.tavSel === 'quests') {
       if (shownQuests !== boardKey()) return renderPortPanel(); // a deadline passed
       refreshDeadlines(cells);
@@ -380,6 +400,8 @@ export function refreshPanel() {
       cells.crewStatus.textContent = player.crew < player.maxCrew * 0.5
         ? 'Your ship is short-handed! Sails, anchor, and cannons are slowed.'
         : `Current crew: ${player.crew} / ${player.maxCrew} (full efficiency)`;
+      cells.moraleInfo.textContent = `Morale: ${moraleWord().toLowerCase()} (${Math.round(state.morale)}). Sailing speed ${percent(speedFactor(player), 'faster', 'slower')}, guns reload ${percent(gunFactor(player), 'faster', 'slower')}.`;
+      if (cells.musician) cells.musician.disabled = state.gold < MUSICIAN_COST;
       cells.hire1.textContent = `Hire 1 (${p.crewCost}g)`;
     } else if (state.tavSel === 'bartender') {
       if (p.pirate && cells.bribe) {
@@ -462,6 +484,9 @@ panel.addEventListener('click', e => {
     return renderPortPanel();
   } else if (act === 'hire') {
     if (hireCrew(p, n) > 0) audio.coin(false);
+  } else if (act === 'musician') {
+    const m = hireMusician(state.docked);
+    if (m) { audio.coin(false); toast(`${m.name} brings a ${m.instrument} aboard.`); autosave(); renderPortPanel(); return; }
   } else if (act === 'prov') {
     const kind = b.dataset.p;
     let bought = 0;

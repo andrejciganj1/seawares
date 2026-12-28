@@ -13,6 +13,7 @@ import { updateBoats, hitBoat } from './fishing.js';
 import { updateBatteries } from './battery.js';
 import { updateQuests } from './quests.js';
 import { damage } from './combat.js';
+import { updateMorale, loseSailors, WASHED_ASHORE } from './morale.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
 import { refreshPanel } from '../ui/port.js';
@@ -53,12 +54,13 @@ export function update(dt) {
   state.ammoWarnT -= dt;
   state.squallWarnT -= dt;
   updateStorms(dt);
+  updateMorale(dt);
 
   // player
   if (player.dead) {
     state.spyglass = false; state.anchored = false; state.anchorT = 0;
     state.deathT -= dt;
-    if (state.deathT <= 0) { state.gold = Math.floor(state.gold * 0.7); state.notoriety = 0; state.sailLevel = 0; state.food = FOOD_CAP; state.water = WATER_CAP; state.ammo = 20; state.starveT = 0; resetShip(player); toast(`Washed ashore at ${ports[state.lastPort].name}. You lost your cargo and some gold.`); }
+    if (state.deathT <= 0) { state.gold = Math.floor(state.gold * 0.7); state.notoriety = 0; state.sailLevel = 0; state.food = FOOD_CAP; state.water = WATER_CAP; state.ammo = 20; state.starveT = 0; state.morale = WASHED_ASHORE; resetShip(player); toast(`Washed ashore at ${ports[state.lastPort].name}. You lost your cargo and some gold.`); }
   } else if (state.docked >= 0) {
     stepShip(player, dt, 0, 0);
     panelT -= dt; if (panelT <= 0) { panelT = 0.5; refreshPanel(); }
@@ -100,8 +102,8 @@ export function update(dt) {
       if (state.starveT >= 12) {
         state.starveT = 0;
         if (player.crew > 1) {
-          player.crew--;
-          toast(state.water <= 0 ? 'A crewman succumbed to thirst! Reach a port!' : 'A crewman starved! Reach a port!');
+          const m = loseSailors(1), who = m ? `Your ${m.role} ${m.name}` : 'A crewman';
+          toast(state.water <= 0 ? `${who} succumbed to thirst! Reach a port!` : `${who} starved! Reach a port!`);
         }
       }
     } else state.starveT = 0;

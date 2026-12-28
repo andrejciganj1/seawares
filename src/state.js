@@ -39,6 +39,10 @@ export const state = {
   marketSel: 0,
   tavSel: 'quests',
   yardSel: 'repair',
+  morale: 60, // how the crew feels, 0-100, see sim/morale.js
+  moraleWarned: false,
+  musician: null, // the member of the crew who plays, if any
+  lastMusician: '', // the last one hired, who is no longer in the tavern
   quests: [], // taken on and not yet finished, see sim/quests.js
 };
 export const ships = [], balls = [], parts = [], crates = [];

@@ -6,6 +6,7 @@ import { ports } from '../world/ports.js';
 import { recordRaid, recordRaiderSunk } from '../world/growth.js';
 import { smuggling } from '../economy.js';
 import { crewFactor } from './ships.js';
+import { gunFactor, loseSailors, cheer, CHEER } from './morale.js';
 import { shipSunk, loseCarried } from './quests.js';
 import { toast } from '../ui/toast.js';
 
@@ -22,7 +23,7 @@ export function fire(s, side) {
     state.ammo -= n;
     if (state.ammo > 0 && state.ammo <= 6 && state.ammoWarnT <= 0) { toast(`Low on cannonballs (${state.ammo} left)!`); state.ammoWarnT = 6; }
   }
-  s[key] = RELOAD / crewFactor(s);
+  s[key] = RELOAD / (crewFactor(s) * gunFactor(s));
   const dir = s.a + side * Math.PI / 2;
   const c = Math.cos(s.a), sn = Math.sin(s.a);
   for (let i = 0; i < n; i++) {
@@ -62,8 +63,10 @@ export function damage(v, owner, amt) {
     const pLoss = clamp((amt / v.maxHp) * 2.4, 0.12, 0.78);
     if (Math.random() < pLoss) {
       const lost = Math.min(v.crew - 1, amt > v.maxHp * 0.2 ? 2 : 1);
-      v.crew -= lost;
-      if (v === player) toast(lost > 1 ? `${lost} crewmen lost!` : '1 crewman lost!');
+      if (v === player) {
+        const m = loseSailors(lost);
+        toast(`${lost > 1 ? `${lost} crewmen` : '1 crewman'} lost!${m ? ` Your ${m.role} ${m.name} is gone.` : ''}`);
+      } else v.crew -= lost;
     }
   }
   if (v.hp <= 0) sink(v, owner);
@@ -91,7 +94,7 @@ function sink(v, owner) {
   else if (v.kind === 'trader') v.respawn = 20;
   else { drop(-2, 10 + Math.floor(Math.random() * 12)); v.respawn = 45; }
   if (owner === player) {
-    if (v.kind === 'raider') { const b = 80 + Math.floor(Math.random() * 80); state.gold += b; state.notoriety = Math.max(0, state.notoriety - 15); toast(`Raider sunk! Bounty: ${b} gold`); }
+    if (v.kind === 'raider') { const b = 80 + Math.floor(Math.random() * 80); state.gold += b; cheer(CHEER.raider); state.notoriety = Math.max(0, state.notoriety - 15); toast(`Raider sunk! Bounty: ${b} gold`); }
     else { state.notoriety = Math.min(100, state.notoriety + 30); toast(v.kind === 'trader' ? 'You sank a merchant. The wardens will hear of it.' : 'You sank a warden ship!'); }
   }
   shipSunk(v, owner);
