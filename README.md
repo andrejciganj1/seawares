@@ -106,7 +106,7 @@ Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sou
 ## Artwork
 
 The market, tavern and shipyard scenes, and the harbour and cove pictures the game no longer shows, were created with Google generative AI.
-The ship sprites and the ocean texture were created with generative AI too, using ChatGPT (Astra 6.3 model).
+The ship sprites were created with generative AI too, using ChatGPT (Astra 6.3 model).
 
 ## Licence
 

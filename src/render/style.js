@@ -28,5 +28,6 @@ export function ground(h) {
   for (let i = 1; i < LAND.length; i++) if (h < LAND[i][0]) return mix(LAND[i - 1][1], LAND[i][1], (h - LAND[i - 1][0]) / (LAND[i][0] - LAND[i - 1][0]));
   return LAND[LAND.length - 1][1];
 }
-const SHALLOW = [112, 190, 178], DEEP = [30, 92, 118];
+export const DEEP = [38, 108, 130];
+const SHALLOW = [112, 190, 178];
 export const water = h => mix(DEEP, SHALLOW, Math.pow(clamp((h + 0.26) / 0.44, 0, 1), 1.3));
