@@ -99,15 +99,15 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 | `src/state.js` | Shared game state |
 | `src/world/` | Islands, ports, pathfinding, town plans (`town.js`) and how ports grow (`growth.js`) |
 | `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`) and the update loop |
-| `src/render/` | The sea chart, spyglass, harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
-| `src/render3d/` | The world in 3D: sea, islands, towns and ships |
+| `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
+| `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |
 | `src/ui/` | HUD and port screens |
 | `src/trade.js`, `src/economy.js` | Trading rules and prices |
 | `src/save.js`, `src/session.js` | Saving and loading |
 
 ## Artwork
 
-The market, tavern and shipyard scenes, and the harbour and cove pictures the game no longer shows, were created with Google generative AI.
+The market, tavern, shipyard, harbour and cove pictures, which the game no longer shows, were created with Google generative AI.
 The ship sprites, which the game no longer shows either, were created with generative AI too, using ChatGPT (Astra 6.3 model).
 
 ## Licence

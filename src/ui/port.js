@@ -5,9 +5,10 @@ import { ports, piratePorts } from '../world/ports.js';
 import { trend, missingLuxuries, fishSupply, hasWork } from '../world/growth.js';
 import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
+import { view3d } from '../render/view3d.js';
 import { audio } from '../audio.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
-import { boardPicture, boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
+import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
 import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
@@ -39,7 +40,7 @@ function harbourScene(p, signs = true) {
   </div>`;
 }
 
-function marketSceneSVG(p) {
+function marketScene(p) {
   let chips = '';
   for (let i = 0; i < G; i++) {
     const cls = (state.marketSel === i ? ' active' : '') + (!p.pirate && p.produces.includes(i) ? ' prod' : !p.pirate && p.wants.includes(i) ? ' want' : '');
@@ -49,25 +50,24 @@ function marketSceneSVG(p) {
   }
   chips += `<button type="button" class="stall-chip${state.marketSel === 'prov' ? ' active' : ''}" data-msel="prov"><span class="sn">Provisions</span><span class="sp">Food ${foodPrice(p)}g · H2O ${WATER_PRICE}g</span></button>`;
   return `<div class="scene-wrap">
-    <img class="scene-img" src="assets/market.jpg" alt="Market Square">
+    <canvas class="scene-img" data-k="room" data-room="market" width="1180" height="664" role="img" aria-label="Market Square"></canvas>
     <div class="scene-vignette"></div>
     <div class="stall-bar">${chips}</div>
   </div>`;
 }
 
-function tavernSceneSVG(p) {
+function tavernScene(p) {
   return `<div class="scene-wrap">
-    <img class="scene-img" src="assets/tavern.jpg" alt="Harbour Tavern">
+    <canvas class="scene-img" data-k="room" data-room="tavern" width="1180" height="664" role="img" aria-label="Harbour Tavern"></canvas>
     <div class="scene-vignette"></div>
-    <div class="bard-notes"><span>♪</span><span>♫</span></div>
-    <button type="button" class="hotspot${state.tavSel === 'quests' ? ' active' : ''}" data-tav="quests" style="left:34%;top:3%;width:17%;height:35%;padding:0">
-      ${boardPicture(state.docked)}<span class="hs-label">${p.pirate ? 'Dirty Work' : 'Quests'}</span>
+    <button type="button" class="hotspot${state.tavSel === 'quests' ? ' active' : ''}" data-tav="quests" style="left:34%;top:15%;width:17%;height:31%;padding:0 0 4px">
+      <span class="hs-label">${p.pirate ? 'Dirty Work' : 'Quests'}</span>
     </button>
     <button type="button" class="hotspot${state.tavSel === 'bartender' ? ' active' : ''}" data-tav="bartender" style="left:2%;top:16%;width:30%;height:76%">
       <span class="hs-label">${p.pirate ? 'Shady Fixer' : 'Bartender'}</span>
       <span class="hs-sub">${p.pirate ? 'Clear your bounty' : 'Charts & cove rumours'}</span>
     </button>
-    <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:39%;width:32%;height:53%">
+    <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:48%;width:32%;height:44%">
       <span class="hs-label">${p.pirate ? 'Buccaneers' : 'Sailors'}</span>
       <span class="hs-sub">Hire crew (${Math.floor(p.crewAvail)} available)</span>
     </button>
@@ -78,10 +78,10 @@ function tavernSceneSVG(p) {
   </div>`;
 }
 
-function shipyardSceneSVG(p) {
+function shipyardScene(p) {
   const hullPct = Math.round(clamp(player.hp / player.maxHp, 0, 1) * 100);
   return `<div class="scene-wrap">
-    <img class="scene-img" src="assets/shipyard.jpg" alt="Shipyard & Drydock">
+    <canvas class="scene-img" data-k="room" data-room="shipyard" width="1180" height="664" role="img" aria-label="Shipyard and Drydock"></canvas>
     <div class="scene-vignette"></div>
     <button type="button" class="hotspot${state.yardSel === 'ammo' ? ' active' : ''}" data-yard="ammo" style="left:2%;top:16%;width:30%;height:76%">
       <span class="hs-label">Blacksmith · Shot</span>
@@ -126,9 +126,14 @@ export function growthReport(p) {
   const fish = fishSupply(t) > 0.6 ? ' Good fishing keeps food cheap.' : '';
   return `${way} ${trade} and ${raids}.${wishes}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
 }
-/** Called every frame while in port: keeps the harbour scene alive. */
+const ROOM_MS = 1000 / 31;
+let roomDrawn = -1e9;
+/** Called every frame while in port: keeps the harbour, or the room the player is in, alive. */
 export function animatePort(force = false) {
-  if (state.docked < 0 || !cells.harbour) return;
+  if (state.docked < 0) return;
+  const now = performance.now();
+  if (cells.room && (force || now - roomDrawn >= ROOM_MS)) { roomDrawn = now; view3d.room(cells.room, cells.room.dataset.room, ports[state.docked]); }
+  if (!cells.harbour) return;
   const spots = drawHarbour(cells.harbour, ports[state.docked], undefined, force);
   if (spots && cells.spot_market) for (const k in spots) { const el = cells['spot_' + k]; el.style.left = `${spots[k][0] * 100 - 9}%`; el.style.top = `${spots[k][1] * 100 - 17}%`; }
 }
@@ -165,7 +170,7 @@ export function renderPortPanel() {
         <div class="quest-foot">${hasWork(p, k) ? `<b>Built</b><span data-k="w_${k}"></span>` : `<b>${PATRON[k].cost} gold</b><button data-act="fund" data-w="${k}" data-k="w_${k}">Build</button>`}</div>
       </div>`).join('')}</div>`;
   } else if (state.portTab === 'market') {
-    scene = marketSceneSVG(p);
+    scene = marketScene(p);
     if (state.marketSel === 'prov') {
       drawer = `<h3>Provisions Stand</h3>
         <div class="trade-row">
@@ -189,7 +194,7 @@ export function renderPortPanel() {
         </div>`;
     }
   } else if (state.portTab === 'tavern') {
-    scene = tavernSceneSVG(p);
+    scene = tavernScene(p);
     if (state.tavSel === 'quests') drawer = boardDrawer(state.docked);
     else if (state.tavSel === 'bartender') {
       drawer = p.pirate ? `<h3>Shady Fixer</h3>
@@ -225,7 +230,7 @@ export function renderPortPanel() {
         </div>`;
     }
   } else if (state.portTab === 'shipyard') {
-    scene = shipyardSceneSVG(p);
+    scene = shipyardScene(p);
     if (state.yardSel === 'repair') {
       drawer = `<h3>Drydock · Hull Integrity (<span data-k="hullTxt"></span>)</h3>
         <div class="hull-bar"><div class="hull-fill" data-k="hullBar"></div></div>

@@ -3,10 +3,11 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { WORLD, TW } from '../config.js';
 import { hf } from '../world/terrain.js';
 
-export function makeWater() {
-  const half = new Uint16Array(hf.length);
-  for (let i = 0; i < hf.length; i++) half[i] = THREE.DataUtils.toHalfFloat(hf[i]);
-  const depth = new THREE.DataTexture(half, TW, TW, THREE.RedFormat, THREE.HalfFloatType);
+/** `open` makes water that is deep everywhere, for scenes that are not on the map. */
+export function makeWater(open = false) {
+  const land = open ? [-1] : hf, side = open ? 1 : TW, half = new Uint16Array(land.length);
+  for (let i = 0; i < land.length; i++) half[i] = THREE.DataUtils.toHalfFloat(land[i]);
+  const depth = new THREE.DataTexture(half, side, side, THREE.RedFormat, THREE.HalfFloatType);
   depth.minFilter = depth.magFilter = THREE.LinearFilter; depth.needsUpdate = true;
   const material = new THREE.ShaderMaterial({
     transparent: true,
