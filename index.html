@@ -45,6 +45,11 @@
   #panel .hs-label { background: rgba(20, 15, 10, 0.84); color: #f6ead0; border: 1px solid rgba(212,175,108,0.68); border-radius: 4px; padding: 5px 14px; font-size: 13.5px; letter-spacing: 0.7px; text-transform: uppercase; box-shadow: 0 4px 14px rgba(0,0,0,0.6); transition: background 0.16s, border-color 0.16s, color 0.16s; }
   #panel .hotspot:hover .hs-label, #panel .hotspot.active .hs-label { background: rgba(46, 33, 18, 0.94); border-color: #f4d68c; color: #fff6dc; }
   #panel .hs-sub { font-size: 11px; color: #d9c294; margin-top: 3px; text-shadow: 0 1px 4px rgba(0,0,0,0.95); }
+  #panel .hotspot.sign { width: 18%; height: 28%; justify-content: flex-start; padding: 0; }
+  #panel .sign .hs-sub { background: rgba(20, 15, 10, 0.6); border-radius: 3px; padding: 1px 8px; }
+  #panel .growth-bar { position: relative; height: 9px; background: #cfc09c; border: 1px solid #9c8254; border-radius: 4px; margin: 7px 0 5px; overflow: hidden; }
+  #panel .growth-fill { height: 100%; background: linear-gradient(90deg, #b8803a, #d9a441); transition: width 0.4s; }
+  #panel .growth-bar i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(60, 38, 18, 0.6); }
   #panel .stall-bar { position: absolute; left: 14px; right: 14px; bottom: 12px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
   #panel .stall-chip { cursor: pointer; background: rgba(20, 15, 10, 0.84); border: 1px solid rgba(196,162,102,0.48); border-radius: 5px; padding: 6px 4px; text-align: center; color: #f3e8ce; transition: background 0.15s, border-color 0.15s; position: relative; }
   #panel .stall-chip:hover { background: rgba(48, 35, 20, 0.94); border-color: #f2d282; }

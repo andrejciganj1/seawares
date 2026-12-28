@@ -1,7 +1,9 @@
 import { WORLD, RES, TW, TAU, HARBOUR_R, GOODS, G, PORT_NAMES } from '../config.js';
-import { rnd } from '../random.js';
+import { rnd, h2 } from '../random.js';
 import { islands, hf, isLand } from './terrain.js';
 import { pointFree, findPath } from './nav.js';
+import { foundTown, applyTown } from './growth.js';
+import { layoutTown } from './town.js';
 
 export const ports = [];
 for (const is of islands) {
@@ -15,17 +17,9 @@ for (const is of islands) {
     if (!pointFree(is.x + c * dd, is.y + s * dd)) continue;
     const r = rnd();
     const size = ports.length === 0 ? (r < 0.5 ? 2 : 3) : (r < 0.35 ? 1 : r < 0.78 ? 2 : 3);
-    const nHouses = size === 1 ? 4 : size === 2 ? 9 : 16;
-    const spread = size === 1 ? 52 : size === 2 ? 86 : 130;
-    const houses = [];
-    for (let h = 0; h < nHouses; h++) {
-      houses.push({
-        x: -c * (14 + rnd() * (26 + size * 14)) + (rnd() - 0.5) * spread,
-        y: -s * (14 + rnd() * (26 + size * 14)) + (rnd() - 0.5) * spread,
-        s: 7 + rnd() * (4 + size * 2),
-      });
-    }
-    ports.push({ x: is.x + c * d, y: is.y + s * d, dx: is.x + c * dd, dy: is.y + s * dd, houses, size, ang, island: is });
+    // Houses used to be scattered here. Keep drawing the same numbers so existing seeds and saves keep their world.
+    for (let k = (size === 1 ? 4 : size === 2 ? 9 : 16) * 5; k > 0; k--) rnd();
+    ports.push({ x: is.x + c * d, y: is.y + s * d, dx: is.x + c * dd, dy: is.y + s * dd, size, ang, island: is });
     break;
   }
 }
@@ -79,20 +73,8 @@ ports.forEach(p => {
     : [1, 4, 3, 0, 5, 6, 7];
   p.wants = wantPool.filter(g => !p.produces.includes(g)).slice(0, p.size === 1 ? 2 : 3);
   const mult = p.size === 1 ? 0.65 : p.size === 2 ? 1.0 : 1.7;
-  p.maxStock = Math.round(380 * mult);
   p.natural = GOODS.map((_, g) => (p.produces.includes(g) ? 230 : p.wants.includes(g) ? 35 : 95) * mult);
   p.stock = p.natural.map(n => n * (0.8 + rnd() * 0.4));
-  // Real production & consumption rates (units per second)
-  p.prodRate = GOODS.map((_, g) => p.produces.includes(g) ? (0.48 * mult) : 0);
-  p.consRate = GOODS.map((_, g) => {
-    if (p.produces.includes(g)) return 0.06 * mult;
-    if (g === 0 || g === 2) return 0.22 * mult;                          // Grain & Salt feed the port
-    if (g === 1 || g === 4 || g === 3) return (p.size >= 2 ? 0.20 : 0.08) * mult; // Shipyard materials
-    return (p.size === 3 ? 0.22 : p.size === 2 ? 0.12 : 0.03) * mult;   // Tea, Spice, Pearls
-  });
-  p.maxCrewPool = p.size === 1 ? 4 : p.size === 2 ? 10 : 18;
-  p.crewAvail = p.maxCrewPool;
-  p.crewCost = p.size === 1 ? 22 : p.size === 2 ? 18 : 15;
   // Random available upgrades per port (larger ports tend to offer more)
   const keys = ['hull', 'cannons', 'hold', 'sails'];
   for (let j = keys.length - 1; j > 0; j--) {
@@ -100,7 +82,12 @@ ports.forEach(p => {
     [keys[j], keys[rj]] = [keys[rj], keys[j]];
   }
   const nUpg = p.size === 1 ? (rnd() < 0.35 ? 0 : 1) : p.size === 2 ? (1 + Math.floor(rnd() * 3)) : (rnd() < 0.45 ? 3 : 4);
-  p.upgrades = keys.slice(0, nUpg);
+  p.upgradeOrder = keys;
+  p.founded = { size: p.size, upgrades: nUpg };
+  p.prodRate = []; p.consRate = [];
+  p.town = foundTown(p.size, h2(ports.indexOf(p), 977));
+  applyTown(p);
+  p.crewAvail = p.maxCrewPool;
   p.charted = false;
   p.visited = false;
   p.chartBought = false;
@@ -149,6 +136,7 @@ const COVE_NAMES = ['Skull Reef', 'Cutthroat Cove', 'Blackwater Den'];
     p.landmarks = [];
     p.maxCrewPool = 14; p.crewAvail = 14; p.crewCost = 12;
     p.upgrades = ['cannons', 'sails', 'hull'];
+    p.town = foundTown(2, 0); // coves live off plunder, so they neither grow nor shrink
   }
 }
 export const NP = ports.length;
@@ -197,6 +185,8 @@ export const piratePorts = ports.map((p, i) => p.pirate ? i : -1).filter(i => i 
     }
   }
 }
+
+for (const p of ports) p.plan = layoutTown(p);
 
 const routeCache = new Map();
 export function route(a, b) {

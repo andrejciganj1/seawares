@@ -5,7 +5,7 @@ import { render } from './render/scene.js';
 import { newWorld } from './sim/ships.js';
 import { update } from './sim/update.js';
 import { updateHud } from './ui/hud.js';
-import { openPanel } from './ui/port.js';
+import { openPanel, animatePort } from './ui/port.js';
 import { toast, updateToast } from './ui/toast.js';
 import { rememberPositions, drawBetweenSteps } from './render/interpolate.js';
 import { setPaused } from './pause.js';
@@ -34,7 +34,7 @@ function frame(now) {
     update(STEP);
   }
   updateToast(rawDt);
-  if (state.docked < 0) { drawBetweenSteps(state.paused ? 1 : pending / STEP, STEP, render); updateHud(); } // the port panel is opaque and covers everything
+  if (state.docked < 0) { drawBetweenSteps(state.paused ? 1 : pending / STEP, STEP, render); updateHud(); } else animatePort(); // the port panel is opaque and covers everything
   requestAnimationFrame(frame);
 }
 newWorld();

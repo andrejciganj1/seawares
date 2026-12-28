@@ -1,7 +1,10 @@
-import { GOODS, G, PORT_TIER, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG } from '../config.js';
+import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG } from '../config.js';
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
+import { trend } from '../world/growth.js';
+import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
+import { drawHarbour } from '../render/harbour.js';
 import { audio } from '../audio.js';
 import { foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed } from '../economy.js';
 import { revealChart } from '../render/chart.js';
@@ -12,8 +15,7 @@ import { toast } from './toast.js';
 const panel = $('panel');
 let cells = {};
 
-function harbourSceneSVG(p) {
-  const img = p.pirate ? 'assets/cove.jpg' : 'assets/harbour.jpg';
+function harbourScene(p) {
   const mLbl = p.pirate ? "Smuggler's Fence" : 'Market';
   const mSub = p.pirate ? 'Fence plunder & provisions' : 'Trade goods & provisions';
   const tLbl = p.pirate ? 'Cutthroat Tavern' : 'Harbour Tavern';
@@ -21,15 +23,15 @@ function harbourSceneSVG(p) {
   const yLbl = p.pirate ? 'Careening Yard' : 'Shipyard';
   const ySub = p.pirate ? 'Repairs, cheap shot & refits' : 'Hull repairs, shot & upgrades';
   return `<div class="scene-wrap">
-    <img class="scene-img" src="${img}" alt="${p.name}">
+    <canvas class="scene-img" data-k="harbour" width="1180" height="664" role="img" aria-label="${p.name} seen from the water"></canvas>
     <div class="scene-vignette"></div>
-    <button type="button" class="hotspot" data-tab="market" style="left:2%;top:14%;width:31%;height:74%">
+    <button type="button" class="hotspot sign" data-tab="market" data-k="spot_market">
       <span class="hs-label">${mLbl}</span><span class="hs-sub">${mSub}</span>
     </button>
-    <button type="button" class="hotspot" data-tab="tavern" style="left:34.5%;top:12%;width:31%;height:76%">
+    <button type="button" class="hotspot sign" data-tab="tavern" data-k="spot_inn">
       <span class="hs-label">${tLbl}</span><span class="hs-sub">${tSub}</span>
     </button>
-    <button type="button" class="hotspot" data-tab="shipyard" style="left:67%;top:14%;width:31%;height:74%">
+    <button type="button" class="hotspot sign" data-tab="shipyard" data-k="spot_yard">
       <span class="hs-label">${yLbl}</span><span class="hs-sub">${ySub}</span>
     </button>
   </div>`;
@@ -91,13 +93,33 @@ function shipyardSceneSVG(p) {
   </div>`;
 }
 
+const prosperityBlock = `<div class="growth">
+    <div class="growth-bar"><div class="growth-fill" data-k="devBar"></div>${STAGES.slice(1).map(s => `<i style="left:${s.at}%" title="${s.n}"></i>`).join('')}</div>
+    <div class="sub" data-k="devInfo"></div>
+  </div>`;
+const MILESTONES = [...WORKS.filter(w => w.label), { label: 'Lighthouse', at: LIGHTHOUSE_AT }].sort((a, b) => a.at - b.at);
+/** Say in words how the port is doing and why. */
+export function growthReport(p) {
+  const t = p.town, next = MILESTONES.find(m => m.at > t.dev);
+  const trade = t.trade < 6 ? 'Trade is quiet' : t.trade < 14 ? 'Trade is steady' : t.trade < 25 ? 'Trade is brisk' : 'Trade is booming';
+  const raids = t.raid < 0.3 ? 'the sea lanes are safe' : t.raid < 1.3 ? 'raiders are taking some ships' : 'raiders are choking the sea lanes';
+  const way = ['The port is shrinking.', 'The port is holding steady.', 'The port is growing.'][trend(t) + 1];
+  return `${way} ${trade} and ${raids}.${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
+}
+/** Called every frame while in port: keeps the harbour scene alive. */
+export function animatePort(force = false) {
+  if (state.docked < 0 || state.portTab !== 'overview' || !cells.harbour) return;
+  const spots = drawHarbour(cells.harbour, ports[state.docked], undefined, force);
+  if (spots) for (const k in spots) { const el = cells['spot_' + k]; el.style.left = `${spots[k][0] * 100 - 9}%`; el.style.top = `${spots[k][1] * 100 - 17}%`; }
+}
+
 export function renderPortPanel() {
   if (state.docked < 0) return;
   const p = ports[state.docked], names = a => a.map(g => GOODS[g].n).join(', ');
   let scene = '', drawer = '';
 
   if (state.portTab === 'overview') {
-    scene = harbourSceneSVG(p);
+    scene = harbourScene(p);
     if (p.pirate) {
       drawer = `<h3>Welcome to ${p.name}</h3>
         <div class="sub"><b>Lawless Pirate Cove</b> · No questions asked, even if you're <b>WANTED</b>. Click a building above to visit the <b>Smuggler's Fence</b>, <b>Cutthroat Tavern</b>, or <b>Careening Yard</b>.</div>`;
@@ -105,8 +127,9 @@ export function renderPortPanel() {
       const low = GOODS.map((g, i) => p.stock[i] < 25 ? g.n : '').filter(Boolean);
       const shortTxt = low.length ? `<div class="sub" style="color:#9c2b1c"><b>Local shortages:</b> ${low.join(', ')} (high prices here!)</div>` : '';
       drawer = `<h3>Harbour Waterfront</h3>
-        <div class="sub"><b>${p.biome} ${PORT_TIER[p.size].toLowerCase()}</b> · Produces <span class="pill-prod">${names(p.produces)}</span> · Needs <span class="pill-want">${names(p.wants)}</span></div>
+        <div class="sub"><b>${p.biome} ${STAGES[p.town.stage].n.toLowerCase()}</b> · Produces <span class="pill-prod">${names(p.produces)}</span> · Needs <span class="pill-want">${names(p.wants)}</span></div>
         ${shortTxt}
+        ${prosperityBlock}
         <div class="sub">Click a building above to enter the <b>Market</b>, <b>Tavern</b>, or <b>Shipyard</b>.</div>`;
     }
   } else if (state.portTab === 'market') {
@@ -198,7 +221,7 @@ export function renderPortPanel() {
       }
       drawer = `<h3>Shipwright's Workshop · Available Upgrades</h3>` + (p.upgrades.length
         ? `<div class="cards">${upgCards}</div>`
-        : `<div class="sub">This small ${PORT_TIER[p.size].toLowerCase()} only handles repairs and cannonballs — visit a larger port for ship upgrades.</div>`);
+        : `<div class="sub">This small ${STAGES[p.town.stage].n.toLowerCase()} only handles repairs and cannonballs — visit a larger port for ship upgrades.</div>`);
     }
   }
 
@@ -211,7 +234,7 @@ export function renderPortPanel() {
     <div class="p-head">
       <div class="p-title">
         <h2>${p.name}</h2>
-        <span class="tier" style="${p.pirate ? 'background:rgba(180,40,30,0.35);border-color:#c94a3a;color:#ffd0c8' : ''}">${p.pirate ? 'Pirate Cove' : PORT_TIER[p.size]}</span>
+        <span class="tier" data-k="tier" style="${p.pirate ? 'background:rgba(180,40,30,0.35);border-color:#c94a3a;color:#ffd0c8' : ''}">${p.pirate ? 'Pirate Cove' : STAGES[p.town.stage].n}</span>
       </div>
       <div class="p-bar">
         <span>Gold: <b data-k="gold"></b></span>
@@ -235,6 +258,7 @@ export function renderPortPanel() {
   cells = {};
   panel.querySelectorAll('[data-k]').forEach(el => { cells[el.dataset.k] = el; });
   refreshPanel();
+  animatePort(true);
   if (hadFocus) ((focusSel && panel.querySelector(focusSel)) || panel.querySelector('.scene-wrap .active') || panel.querySelector('.scene-wrap button')).focus();
 }
 
@@ -251,6 +275,8 @@ export function openPanel(pi) {
 export function refreshPanel() {
   if (state.docked < 0) return;
   const p = ports[state.docked];
+  if (cells.tier && !p.pirate) cells.tier.textContent = STAGES[p.town.stage].n;
+  if (cells.devBar) { cells.devBar.style.width = `${p.town.dev}%`; cells.devInfo.textContent = growthReport(p); }
   if (cells.gold) cells.gold.textContent = state.gold;
   if (cells.hold) cells.hold.textContent = `${cargoUsed()} / ${state.hold}`;
   if (cells.hull) cells.hull.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;

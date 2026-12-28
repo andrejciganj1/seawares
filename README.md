@@ -4,13 +4,20 @@
 
 **[Play it in your browser](https://andrejciganj1.github.io/seawares/)** (needs a keyboard)
 
-![A harbour town with market stalls, a tavern and a shipyard](assets/harbour.jpg)
+![A prosperous port seen from the water, with its market, tavern and shipyard](assets/screenshot.jpg)
 
 - A new archipelago every voyage, generated from a seed. Add `?seed=42` to the address to share a world.
 - Port prices that react to what you, and around a hundred other merchants, buy and sell.
+- Ports that grow into cities when trade is good, and shrink and burn when raiders take their merchants. You see it on the sea, on the chart, through the spyglass and in harbour.
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail.
 - A crew that needs food and water, and a ship you can repair and upgrade.
+
+## How ports grow
+
+![The same port as an outpost, a town and a grand harbour](assets/growth.jpg)
+
+Every cargo bought or sold raises a port's trade, and yours count for more than one merchant's. A merchant taken by raiders, or by you, sets back both the port it left and the one it was bound for. Sinking raiders near a port helps it recover.
 
 ## Controls
 
@@ -47,16 +54,16 @@ Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sou
 | Path | What is there |
 |---|---|
 | `src/state.js` | Shared game state |
-| `src/world/` | Islands, ports and pathfinding |
+| `src/world/` | Islands, ports, pathfinding, town plans (`town.js`) and how ports grow (`growth.js`) |
 | `src/sim/` | Ships, combat, storms, AI and the update loop |
-| `src/render/` | Drawing: the sea, ships, chart and spyglass |
+| `src/render/` | Drawing. `style.js` and `models.js` hold the colours and buildings every view shares |
 | `src/ui/` | HUD and port screens |
 | `src/trade.js`, `src/economy.js` | Trading rules and prices |
 | `src/save.js`, `src/session.js` | Saving and loading |
 
 ## Artwork
 
-The five port scenes (harbour, cove, market, tavern and shipyard) were created with Google generative AI.
+The market, tavern and shipyard scenes, and the harbour and cove pictures the game no longer shows, were created with Google generative AI.
 The ship sprites and the ocean texture were created with generative AI too, using ChatGPT (Astra 6.3 model).
 
 ## Licence

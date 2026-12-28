@@ -9,7 +9,7 @@ const { buyPrice, sellPrice } = await import('../src/economy.js');
 
 let port, player;
 beforeEach(() => {
-  port = { stock: Array(8).fill(100), pirate: false, crewAvail: 3, crewCost: 10, upgrades: ['hull', 'hold'] };
+  port = { town: { trade: 0 }, stock: Array(8).fill(100), pirate: false, crewAvail: 3, crewCost: 10, upgrades: ['hull', 'hold'] };
   player = { cargo: Array(8).fill(0), crew: 10, maxCrew: 16, hp: 50, maxHp: 100, cannons: 4, speed: 58 };
   setPlayer(player);
   Object.assign(state, { gold: 1000, hold: 30, food: 10, water: 10, ammo: 20, notoriety: 0 });

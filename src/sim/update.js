@@ -1,8 +1,9 @@
-import { WORLD, TAU, BALL_DMG, GOODS, G, KIND, FOOD_CAP, WATER_CAP } from '../config.js';
+import { WORLD, TAU, BALL_DMG, GOODS, G, KIND, STAGES, FOOD_CAP, WATER_CAP } from '../config.js';
 import { clamp } from '../util.js';
 import { state, ships, balls, parts, crates, player, keys } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { ports, NP } from '../world/ports.js';
+import { growTown } from '../world/growth.js';
 import { audio } from '../audio.js';
 import { ballCap, cargoUsed } from '../economy.js';
 import { playerFire } from '../input.js';
@@ -34,6 +35,8 @@ export function update(dt) {
     for (let g = 0; g < G; g++) {
       p.stock[g] = clamp(p.stock[g] + (p.prodRate[g] - p.consRate[g]) * dt + (p.natural[g] - p.stock[g]) * 0.0012 * dt, 0, p.maxStock);
     }
+    const moved = growTown(p, dt);
+    if (moved && p.visited) toast(`${p.name} has ${moved > 0 ? 'grown into' : 'declined to'} ${STAGES[p.town.stage].n === 'Outpost' ? 'an' : 'a'} ${STAGES[p.town.stage].n}.`);
     const fed = clamp((p.stock[0] + p.stock[2]) / 120, 0.25, 1.4);
     p.crewAvail = Math.min(p.maxCrewPool, p.crewAvail + 0.03 * p.size * fed * dt);
   }

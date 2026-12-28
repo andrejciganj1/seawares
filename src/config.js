@@ -19,7 +19,11 @@ export const PORT_NAMES = ['Saltmere', 'Coral Hollow', "Gull's Rest", 'Brinewick
   'Marrow Bay', 'Kelp Landing', 'Stormhaven', 'Windlass', 'Pelican Quay', 'Lanternreach',
   'Driftwood Cove', 'Farwater', 'Oystergate', 'Mistral Point', 'Sandspur', 'Hightide', 'Anchorfall', 'Reefside'];
 
-export const PORT_TIER = ['', 'Outpost', 'Town', 'Major Port'];
+// Stages of a port's growth. `at` is the prosperity (0-100) it needs; `size` (1-3) drives prices, crew and shipyard.
+export const STAGES = [
+  { n: 'Outpost', at: 0, size: 1 }, { n: 'Village', at: 18, size: 1 }, { n: 'Town', at: 36, size: 2 },
+  { n: 'Major Port', at: 62, size: 3 }, { n: 'Grand Harbour', at: 84, size: 3 },
+];
 
 export const UPG_MAT = { hull: 1, cannons: 4, hold: 1, sails: 3 }; // Timber, Iron, Timber, Cloth
 

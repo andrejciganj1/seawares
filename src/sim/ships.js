@@ -5,6 +5,7 @@ import { ships, state, upg, player, setPlayer, storms } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { pointFree, findPath } from '../world/nav.js';
 import { ports, lawfulPorts, piratePorts, route, inHarbour } from '../world/ports.js';
+import { recordTrade, settleTrade } from '../world/growth.js';
 import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { damage } from './combat.js';
@@ -108,6 +109,7 @@ export function newWorld() {
   for (let i = 0; i < N_TRADERS; i++) mkShip('trader', true);
   for (let i = 0; i < N_RAIDERS; i++) mkShip('raider', true);
   for (let i = 0; i < N_WARDENS; i++) mkShip('warden', true);
+  for (const p of ports) settleTrade(p.town); // the whole fleet setting out at once is not a boom
   for (let i = 0; i < 7; i++) {
     const r = 1150 + rnd() * 520;
     let x = r + rnd() * (WORLD - 2 * r), y = r + rnd() * (WORLD - 2 * r);
@@ -170,7 +172,7 @@ export function planTrip(s) {
   }
   else if (best > 0) {
     const q = Math.floor(Math.min(30, p.stock[bestG] * 0.3));
-    p.stock[bestG] -= q; s.cargo[bestG] = q;
+    p.stock[bestG] -= q; s.cargo[bestG] = q; recordTrade(p, q);
   }
   s.dest = bestD;
   s.path = route(s.port, bestD).slice();

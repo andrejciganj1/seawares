@@ -2,6 +2,8 @@ import { RELOAD, BALL_V, BALL_LIFE, G } from '../config.js';
 import { clamp, angDiff, dist } from '../util.js';
 import { balls, parts, crates, state, player } from '../state.js';
 import { audio } from '../audio.js';
+import { ports } from '../world/ports.js';
+import { recordRaid, recordRaiderSunk } from '../world/growth.js';
 import { crewFactor } from './ships.js';
 import { toast } from '../ui/toast.js';
 
@@ -63,7 +65,19 @@ export function damage(v, owner, amt) {
   }
   if (v.hp <= 0) sink(v, owner);
 }
+const PATROL_R = 3200; // sinking a raider this close to a port counts as protecting it
+function affectPorts(v, owner) {
+  if (v.kind === 'trader' && (owner === player || owner?.kind === 'raider')) {
+    if (v.state === 'docked') return recordRaid(ports[v.port]);
+    if (v.dest >= 0) recordRaid(ports[v.dest]);      // the cargo never arrives
+    if (v.port >= 0) recordRaid(ports[v.port], 0.5); // and the port that sent it is out of pocket
+  } else if (v.kind === 'raider' && owner) {
+    const near = ports.filter(p => !p.pirate).sort((a, b) => dist(a, v) - dist(b, v))[0];
+    if (near && dist(near, v) < PATROL_R) recordRaiderSunk(near);
+  }
+}
 function sink(v, owner) {
+  affectPorts(v, owner);
   v.dead = true;
   audio.sink(v.x, v.y, v === player);
   for (let i = 0; i < 18; i++) parts.push({ x: v.x, y: v.y, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, life: 1.2, max: 1.2, r: 6, col: i % 2 ? '255,170,60' : '80,70,60' });
