@@ -1,5 +1,5 @@
 import { state, ships, storms, crates, balls, parts, upg, player } from './state.js';
-import { STAGES } from './config.js';
+import { STAGES, HULLS, PATRON } from './config.js';
 import { ports } from './world/ports.js';
 import { applyTown } from './world/growth.js';
 import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
@@ -28,7 +28,7 @@ export function serialize() {
     state: pick(state, STATE_KEYS), upg,
     ports: ports.map(p => pick(p, PORT_KEYS)),
     ships: ships.map(s => ({ ...s, wake: undefined, target: ref(s.target), enemy: ref(s.enemy) })),
-    storms, crates, reveals, quests: state.quests,
+    storms, crates, reveals, quests: state.quests, ship: state.ship,
   }, round));
 }
 
@@ -41,6 +41,8 @@ function isValid(d) {
       && d.ports.every((p, i) => p.stock.length === ports[i].stock.length && p.stock.every(Number.isFinite))
       && d.ships.length === ships.length
       && d.ships.every((s, i) => s.kind === ships[i].kind && [s.x, s.y, s.a, s.v, s.hp].every(Number.isFinite))
+      && (d.ship === undefined || Object.hasOwn(HULLS, d.ship))
+      && d.ports.every(p => !p.town?.works || p.town.works.every(k => Object.hasOwn(PATRON, k)) && Number.isFinite(p.town.purse)) // nor did older towns have these
       && d.storms.length === storms.length && Array.isArray(d.crates) && Array.isArray(d.reveals)
       && [d.quests, ...d.ports.map(p => p.offers)].every(list => !list || list.every(validQuest)) // older saves have none
       && Object.keys(upg).every(k => Number.isFinite(d.upg[k]));
@@ -53,6 +55,7 @@ export function restore(d) {
   d = structuredClone(d);
   Object.assign(state, pick(d.state, STATE_KEYS));
   state.quests = d.quests ?? [];
+  state.ship = d.ship ?? 'sloop';
   for (const k in upg) upg[k] = d.upg[k];
   d.ports.forEach((p, i) => {
     p.town = { ...ports[i].town, ...p.town }; // older saves lack some or all of it

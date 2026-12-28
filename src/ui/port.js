@@ -1,23 +1,23 @@
-import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT } from '../config.js';
+import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
-import { trend, missingLuxuries, fishSupply } from '../world/growth.js';
+import { trend, missingLuxuries, fishSupply, hasWork } from '../world/growth.js';
 import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
 import { audio } from '../audio.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
 import { boardPicture, boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
-import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed } from '../economy.js';
+import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
-import { buyGoods, sellGoods, hireCrew, buyFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade } from '../trade.js';
+import { buyGoods, sellGoods, hireCrew, buyFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
 import { toast } from './toast.js';
 
 const panel = $('panel');
 let cells = {}, shownQuests = '';
 
-function harbourScene(p) {
+function harbourScene(p, signs = true) {
   const mLbl = p.pirate ? "Smuggler's Fence" : 'Market';
   const mSub = p.pirate ? 'Fence plunder & provisions' : 'Trade goods & provisions';
   const tLbl = p.pirate ? 'Cutthroat Tavern' : 'Harbour Tavern';
@@ -26,7 +26,7 @@ function harbourScene(p) {
   const ySub = p.pirate ? 'Repairs, cheap shot & refits' : 'Hull repairs, shot & upgrades';
   return `<div class="scene-wrap">
     <canvas class="scene-img" data-k="harbour" width="1180" height="664" role="img" aria-label="${p.name} seen from the water"></canvas>
-    <div class="scene-vignette"></div>
+    <div class="scene-vignette"></div>${signs ? `
     <button type="button" class="hotspot sign" data-tab="market" data-k="spot_market">
       <span class="hs-label">${mLbl}</span><span class="hs-sub">${mSub}</span>
     </button>
@@ -35,7 +35,7 @@ function harbourScene(p) {
     </button>
     <button type="button" class="hotspot sign" data-tab="shipyard" data-k="spot_yard">
       <span class="hs-label">${yLbl}</span><span class="hs-sub">${ySub}</span>
-    </button>
+    </button>` : ''}
   </div>`;
 }
 
@@ -93,11 +93,23 @@ function shipyardSceneSVG(p) {
     </button>
     <button type="button" class="hotspot${state.yardSel === 'upgrades' ? ' active' : ''}" data-yard="upgrades" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Shipwright · Upgrades</span>
-      <span class="hs-sub">${p.upgrades.length} available here</span>
+      <span class="hs-sub">${sellsShips(p) ? 'Refits & new ships' : `${p.upgrades.length} available here`}</span>
     </button>
   </div>`;
 }
 
+/** Buildings there is room for in this port. */
+const plots = p => Object.keys(PATRON).filter(k => p.plan.lots.some(l => l.fund === k));
+const worksLine = p => p.town.works.length ? `<b>Built by you:</b> ${p.town.works.map(k => PATRON[k].label.toLowerCase()).join(', ')}. ` : '';
+function shipCard(k) {
+  const h = HULLS[k];
+  return `<div class="card quest">
+    <h4>${h.label}</h4>
+    <div class="sub">${h.about}</div>
+    <div class="sub">Hull ${h.hp + upg.hull * 40} · Cannons ${h.cannons + upg.cannons * 2} · Hold ${h.hold + upg.hold * 20} · Crew ${h.crew} · Speed ${Math.round(h.speed * (1 + upg.sails * 0.08))}</div>
+    <div class="quest-foot"><b data-k="sc_${k}"></b><button data-act="ship" data-s="${k}" data-k="s_${k}">Buy</button></div>
+  </div>`;
+}
 const prosperityBlock = `<div class="growth">
     <div class="growth-bar"><div class="growth-fill" data-k="devBar"></div>${STAGES.slice(1).map(s => `<i style="left:${s.at}%" title="${s.n}"></i>`).join('')}</div>
     <div class="sub" data-k="devInfo"></div>
@@ -116,9 +128,9 @@ export function growthReport(p) {
 }
 /** Called every frame while in port: keeps the harbour scene alive. */
 export function animatePort(force = false) {
-  if (state.docked < 0 || state.portTab !== 'overview' || !cells.harbour) return;
+  if (state.docked < 0 || !cells.harbour) return;
   const spots = drawHarbour(cells.harbour, ports[state.docked], undefined, force);
-  if (spots) for (const k in spots) { const el = cells['spot_' + k]; el.style.left = `${spots[k][0] * 100 - 9}%`; el.style.top = `${spots[k][1] * 100 - 17}%`; }
+  if (spots && cells.spot_market) for (const k in spots) { const el = cells['spot_' + k]; el.style.left = `${spots[k][0] * 100 - 9}%`; el.style.top = `${spots[k][1] * 100 - 17}%`; }
 }
 
 export function renderPortPanel() {
@@ -138,8 +150,20 @@ export function renderPortPanel() {
         <div class="sub"><b>${p.biome} ${STAGES[p.town.stage].n.toLowerCase()}</b> · Produces <span class="pill-prod">${names(p.produces)}</span> · Needs <span class="pill-want" data-k="wants"></span></div>
         ${shortTxt}
         ${prosperityBlock}
-        <div class="sub">Click a building above to enter the <b>Market</b>, <b>Tavern</b>, or <b>Shipyard</b>.</div>`;
+        <div class="trade-row">
+          <div class="sub" style="margin:0">${worksLine(p)}Click a building above to enter the <b>Market</b>, <b>Tavern</b>, or <b>Shipyard</b>.</div>
+          <button data-tab="invest">Invest in the port</button>
+        </div>`;
     }
+  } else if (state.portTab === 'invest') {
+    scene = harbourScene(p, false);
+    drawer = `<h3>Invest in ${p.name}</h3>
+      <div class="sub">What you build flies your gold pennant, helps the port grow, and stands even if the port declines.</div>
+      <div class="cards">${plots(p).map(k => `<div class="card quest">
+        <h4>${PATRON[k].label}</h4>
+        <div class="sub">${PATRON[k].about}</div>
+        <div class="quest-foot">${hasWork(p, k) ? `<b>Built</b><span data-k="w_${k}"></span>` : `<b>${PATRON[k].cost} gold</b><button data-act="fund" data-w="${k}" data-k="w_${k}">Build</button>`}</div>
+      </div>`).join('')}</div>`;
   } else if (state.portTab === 'market') {
     scene = marketSceneSVG(p);
     if (state.marketSel === 'prov') {
@@ -231,10 +255,16 @@ export function renderPortPanel() {
       drawer = `<h3>Shipwright's Workshop · Available Upgrades</h3>` + (p.upgrades.length
         ? `<div class="cards">${upgCards}</div>`
         : `<div class="sub">This small ${STAGES[p.town.stage].n.toLowerCase()} only handles repairs and cannonballs — visit a larger port for ship upgrades.</div>`);
+      drawer += `<h3 class="quest-mine">Ships for sale</h3>` + (sellsShips(p)
+        ? `<div class="sub">You sail a <b>${HULLS[state.ship].label.toLowerCase()}</b>. Prices include what the yard gives you for it. Crew, cargo and refits come along.</div>
+          <div class="cards">${Object.keys(HULLS).filter(k => k !== 'sloop' && k !== state.ship).map(shipCard).join('')}</div>`
+        : `<div class="sub">Only major ports, and ports where you have built a dry dock, sell ships.</div>`);
     }
   }
 
   if (state.portTab === 'overview' && finished.length) drawer = `<div class="quest-done"><b>Quest complete</b> · ${finished.join(' · ')}</div>${drawer}`;
+
+  if (state.portTab === 'overview' && income) drawer = `<div class="quest-done income">${income}</div>${drawer}`;
 
   const backBtn = state.portTab !== 'overview' ? `<button class="back-btn" data-tab="overview">← Harbour</button>` : '';
   // Re-rendering replaces the buttons, so remember which one had keyboard focus
@@ -270,9 +300,10 @@ export function renderPortPanel() {
   panel.querySelectorAll('[data-k]').forEach(el => { cells[el.dataset.k] = el; });
   refreshPanel();
   animatePort(true);
-  if (hadFocus) ((focusSel && panel.querySelector(focusSel)) || panel.querySelector('.scene-wrap .active') || panel.querySelector('.scene-wrap button')).focus();
+  if (hadFocus) ((focusSel && panel.querySelector(focusSel)) || panel.querySelector('.scene-wrap .active') || panel.querySelector('.scene-wrap button') || panel.querySelector('.p-drawer button:enabled') || panel.querySelector('.back-btn')).focus();
 }
 
+let income = ''; // from the player's own trading house, likewise
 let finished = []; // quests completed by docking here, shown at the top of the welcome
 export function openPanel(pi) {
   state.docked = pi; state.lastPort = pi; player.v = 0; state.sailLevel = 0; state.spyglass = false; state.showMap = false;
@@ -280,6 +311,8 @@ export function openPanel(pi) {
   ports[pi].visited = true; ports[pi].charted = true; state.chartDirty = true;
   audio.dock();
   panel.style.display = 'flex';
+  const earned = ports[pi].pirate ? 0 : collectPurse(ports[pi]);
+  income = earned ? `Your trading house has earned you <b>${earned} gold</b> since you last called.` : '';
   finished = settleQuests(pi).map(q => `${describe(q).title}: ${q.reward} gold`);
   renderPortPanel();
   autosave();
@@ -325,6 +358,13 @@ export function refreshPanel() {
         ? `Fence pays ${sellPrice(p, i)}g each · In your hold: ${player.cargo[i]}`
         : `Port stock: ${Math.floor(p.stock[i])} · Buy: ${buyPrice(p, i)}g · Sell: ${sellPrice(p, i)}g · In your hold: ${player.cargo[i]}`;
     }
+  } else if (state.portTab === 'invest') {
+    for (const k of plots(p)) {
+      const el = cells['w_' + k];
+      if (!el) continue;
+      if (!hasWork(p, k)) el.disabled = state.gold < PATRON[k].cost;
+      else if (k === 'tradehouse') el.textContent = `${Math.floor(p.town.purse)} gold set aside for you`;
+    }
   } else if (state.portTab === 'tavern') {
     if (state.tavSel === 'quests') {
       if (shownQuests !== boardKey()) return renderPortPanel(); // a deadline passed
@@ -360,6 +400,12 @@ export function refreshPanel() {
       cells.ammo10.textContent = `+10 Shot (${10 * sp}g)`;
       cells.ammoFill.textContent = need > 0 ? `Fill shot (${need * sp}g)` : 'Locker full';
     } else if (state.yardSel === 'upgrades') {
+      for (const k in HULLS) if (cells['s_' + k]) {
+        const cramped = cargoUsed() > HULLS[k].hold + upg.hold * 20;
+        cells['sc_' + k].textContent = `${shipCost(k)} gold`;
+        cells['s_' + k].disabled = cramped || state.gold < shipCost(k);
+        cells['s_' + k].textContent = cramped ? 'Too small for your cargo' : 'Buy';
+      }
       for (const k of p.upgrades) {
         if (cells['pip_' + k]) cells['pip_' + k].textContent = '●'.repeat(upg[k]) + '○'.repeat(UPG[k].max - upg[k]);
         if (cells['u_' + k]) cells['u_' + k].textContent = upg[k] >= UPG[k].max ? 'Maxed out' : `Upgrade (${upgCost(p, k)} gold)`;
@@ -442,6 +488,16 @@ panel.addEventListener('click', e => {
     if (payBribe()) {
       audio.coin(false);
       toast('Bounty cleared! Lawful ports will welcome you again.');
+    }
+  } else if (act === 'fund') {
+    if (fundWork(p, b.dataset.w)) {
+      audio.upgrade(true); toast(`${PATRON[b.dataset.w].label} built in ${p.name}.`);
+      autosave(); renderPortPanel(); return;
+    }
+  } else if (act === 'ship') {
+    if (buyShip(p, b.dataset.s)) {
+      audio.upgrade(true); toast(`The ${HULLS[state.ship].label.toLowerCase()} is yours. Fill its crew at the tavern.`);
+      autosave(); renderPortPanel(); return;
     }
   } else if (act === 'upg') {
     if (buyUpgrade(p, b.dataset.u)) audio.upgrade(true);

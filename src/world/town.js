@@ -21,6 +21,13 @@ export const WORKS = [
   { type: 'warehouse', label: 'Fourth warehouse', at: 76, w: 24, d: 12, road: 'shoreB', from: 9 },
   { type: 'fort', label: 'Fort', at: 84, w: 34, d: 34, road: 'shoreB', from: 12 },
 ];
+// Plots kept free for the buildings a player can pay for (see PATRON). They never appear by themselves.
+const PATRON_PLOTS = [
+  { type: 'tradehouse', w: 20, d: 14, road: 'shoreA', from: 5 },
+  { type: 'drydock', w: 30, d: 17, road: 'shoreB', from: 4 },
+  { type: 'battery', w: 26, d: 15, road: 'shoreA', from: 7 },
+  { type: 'theatre', w: 23, d: 23, road: 'main', from: 12 },
+].map(w => ({ ...w, at: 101, fund: w.type }));
 const PIERS = [{ s: 7, at: 32 }, { s: -7, at: 50 }, { s: 13, at: 70 }, { s: -13, at: 88 }];
 export const LIGHTHOUSE_AT = 54;
 
@@ -135,14 +142,14 @@ export function layoutTown(p) {
     const a = Math.atan2(y1 - y0, x1 - x0), off = (r.w / 2 + d / 2 + 2) * k;
     return { x: x - Math.sin(a) * off, y: y + Math.cos(a) * off, a, w, d, road: r, i, far: r.dist + i * STEP };
   }
-  for (const work of p.pirate ? WORKS.filter(w => w.at === 0) : WORKS) {
+  for (const work of p.pirate ? WORKS.filter(w => w.at === 0) : [...WORKS.slice(0, 3), ...PATRON_PLOTS, ...WORKS.slice(3)]) {
     const r = roads.find(q => q.name === work.road);
     if (!r) continue;
     // Prefer the intended spot, then further along that street, then any other street
     search: for (const q of [r, ...roads.filter(o => o !== r)]) for (let i = q === r ? work.from : 3; i < q.pts.length; i++) for (const k of rnd() < 0.5 ? [1, -1] : [-1, 1]) {
       const lot = plot(q, i, k, work.w, work.d);
       if (!fits(lot, 2)) continue;
-      lots.push({ ...lot, type: work.type, at: work.at, v: Math.floor(rnd() * 12) });
+      lots.push({ ...lot, type: work.type, at: work.at, fund: work.fund, v: Math.floor(rnd() * 12) });
       break search;
     }
   }
@@ -192,7 +199,7 @@ export function layoutTown(p) {
   for (const d of p.island.details) {
     if (d.type === 'reef') continue;
     let at = Infinity;
-    for (const l of lots) if (l.at < at && near(l, d.x, d.y, 7)) at = l.at;
+    for (const l of lots) if ((l.fund ? 0 : l.at) < at && near(l, d.x, d.y, 7)) at = l.fund ? 0 : l.at; // reserved plots are cleared from the start
     for (const f of fields) if (f.at < at && near(f, d.x, d.y, 7)) at = f.at;
     for (const r of roads) r.pts.forEach(([x, y], i) => { if (r.at[i] < at && Math.hypot(x - d.x, y - d.y) < 13) at = r.at[i]; });
     if (at <= 100) d.felledAt = at;

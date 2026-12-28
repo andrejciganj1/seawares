@@ -1,6 +1,6 @@
-import { TAU, KIND } from '../config.js';
+import { TAU, KIND, HULLS } from '../config.js';
 import { clamp, angDiff } from '../util.js';
-import { state, player } from '../state.js';
+import { state, player, shipLen } from '../state.js';
 import { ctx } from './canvas.js';
 import { lanternSpr } from './sprites.js';
 import { drawSprite } from './models.js';
@@ -14,7 +14,7 @@ for (const k of ['player', 'trader', 'raider', 'warden']) {
 }
 
 export function drawShip(s) {
-  const k = KIND[s.kind], L = k.len, Wd = L * 0.42;
+  const k = KIND[s.kind], L = shipLen(s), mine = s === player ? HULLS[state.ship] : null, beam = mine?.beam ?? 1, Wd = L * 0.42 * beam;
   if (s.wake.length >= 4) {
     for (let i = 2; i < s.wake.length; i += 2) {
       const f = i / s.wake.length;
@@ -57,8 +57,12 @@ export function drawShip(s) {
 
   const simg = shipImgs[s.kind];
   if (simg && simg.complete && simg.naturalWidth > 0) {
-    const sw = L * 2.85, sh = sw * (simg.naturalHeight / simg.naturalWidth);
+    const sw = L * 2.85, sh = sw * (simg.naturalHeight / simg.naturalWidth) * beam;
     ctx.drawImage(simg, -sw * 0.46, -sh * 0.5, sw, sh);
+    if (mine?.masts === 3) { // a third sail over the quarterdeck, cut from the mainsail
+      const iw = simg.naturalWidth, a = 0.345, b = 0.49;
+      ctx.drawImage(simg, iw * a, 0, iw * (b - a), simg.naturalHeight, -sw * 0.46 + sw * 0.1, -sh * 0.4, sw * (b - a), sh * 0.8);
+    }
   } else {
     // Fallback painterly hull & sails while sprite loads
     ctx.fillStyle = k.hull; ctx.strokeStyle = 'rgba(32,20,10,0.34)'; ctx.lineWidth = 1.1;

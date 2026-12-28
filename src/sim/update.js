@@ -1,9 +1,9 @@
-import { WORLD, TAU, BALL_DMG, GOODS, G, KIND, STAGES, NEEDS, FOOD_CAP, WATER_CAP } from '../config.js';
+import { WORLD, TAU, BALL_DMG, GOODS, G, HULLS, STAGES, NEEDS, FOOD_CAP, WATER_CAP } from '../config.js';
 import { clamp } from '../util.js';
-import { state, ships, balls, parts, crates, player, keys } from '../state.js';
+import { state, ships, balls, parts, crates, player, keys, shipLen } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { ports, NP } from '../world/ports.js';
-import { growTown } from '../world/growth.js';
+import { growTown, hasWork } from '../world/growth.js';
 import { audio } from '../audio.js';
 import { ballCap, cargoUsed } from '../economy.js';
 import { playerFire } from '../input.js';
@@ -11,6 +11,7 @@ import { revealChart } from '../render/chart.js';
 import { updateStreaks } from '../render/ocean.js';
 import { updateTrader, updateFighter } from './ai.js';
 import { updateBoats, hitBoat } from './fishing.js';
+import { updateBatteries } from './battery.js';
 import { updateQuests } from './quests.js';
 import { damage } from './combat.js';
 import { resetShip, stepShip } from './ships.js';
@@ -45,7 +46,7 @@ export function update(dt) {
     const moved = growTown(p, dt);
     if (moved && p.visited) toast(`${p.name} has ${moved > 0 ? 'grown into' : 'declined to'} ${STAGES[p.town.stage].n === 'Outpost' ? 'an' : 'a'} ${STAGES[p.town.stage].n}.${moved > 0 ? newWishes(p) : ''}`);
     const fed = clamp((p.stock[0] + p.stock[2]) / 120, 0.25, 1.4);
-    p.crewAvail = Math.min(p.maxCrewPool, p.crewAvail + 0.03 * p.size * fed * dt);
+    p.crewAvail = Math.min(p.maxCrewPool, p.crewAvail + 0.03 * p.size * (hasWork(p, 'theatre') ? 2 : 1) * fed * dt);
   }
   state.notoriety = Math.max(0, state.notoriety - 0.6 * dt);
   state.harbourWarnT -= dt;
@@ -88,8 +89,9 @@ export function update(dt) {
       if (state.squallT >= 2.8) { state.squallT = 0; damage(player, null, 2); }
     } else state.squallT = 0;
     // Crew consumes food & water while at sea
-    state.food = Math.max(0, state.food - player.crew * 0.010 * dt);
-    state.water = Math.max(0, state.water - player.crew * 0.014 * dt);
+    const mouths = player.crew * HULLS.sloop.crew / HULLS[state.ship].crew; // bigger ships carry bigger barrels
+    state.food = Math.max(0, state.food - mouths * 0.010 * dt);
+    state.water = Math.max(0, state.water - mouths * 0.014 * dt);
     if ((state.food < FOOD_CAP * 0.15 || state.water < WATER_CAP * 0.15) && state.lowProvWarnT <= 0) {
       state.lowProvWarnT = 25;
       toast(state.water < state.food ? 'Fresh water is running low!' : 'Food rations are running low!');
@@ -120,17 +122,18 @@ export function update(dt) {
   }
 
   updateBoats(dt);
+  updateBatteries(dt);
   updateQuests();
 
   // ship-to-ship collisions
   for (let i = 0; i < ships.length; i++) {
     const a = ships[i];
     if (a.dead || a.state === 'docked' || (a === player && state.docked >= 0)) continue;
-    const la = KIND[a.kind].len;
+    const la = shipLen(a);
     for (let j = i + 1; j < ships.length; j++) {
       const b = ships[j];
       if (b.dead || b.state === 'docked' || (b === player && state.docked >= 0)) continue;
-      const lb = KIND[b.kind].len, minD = (la + lb) * 0.62;
+      const lb = shipLen(b), minD = (la + lb) * 0.62;
       const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
       if (d2 >= minD * minD) continue;
       const d = Math.sqrt(d2) || 0.01, nx = dx / d, ny = dy / d, push = (minD - d) * 0.52;
@@ -153,13 +156,13 @@ export function update(dt) {
   for (let i = balls.length - 1; i >= 0; i--) {
     const b = balls[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    let gone = b.life <= 0 || isLand(b.x, b.y);
+    let gone = b.life <= 0 || (!b.lob && isLand(b.x, b.y));
     if (!gone) for (const s of ships) {
-      if (s === b.owner || s.dead) continue;
+      if (s === b.owner || s.dead || (b.lob && s.kind !== 'raider')) continue;
       const dx = s.x - b.x, dy = s.y - b.y;
       if (dx * dx + dy * dy < 240) { damage(s, b.owner, BALL_DMG); gone = true; break; }
     }
-    if (!gone) {
+    if (!gone && !b.lob) {
       const boat = hitBoat(b.x, b.y, b.owner);
       if (boat) {
         gone = true;

@@ -40,6 +40,24 @@ export const KIND = {
   raider: { hp: 70, cannons: 4, speed: 66, len: 14, crew: 14, hull: '#2a2222', sail: '#b3261e' },
   warden: { hp: 140, cannons: 8, speed: 70, len: 17, crew: 24, hull: '#34455e', sail: '#5aa0e6' },
 };
+// Ships the player can own. Refits from the shipwright (UPG) come on top and move along to the next ship.
+// `beam` widens the hull as seen from above, `masts` adds a third sail.
+export const HULLS = {
+  sloop: { label: 'Sloop', cost: 0, hp: 100, cannons: 4, hold: 30, crew: 16, speed: 58, len: 14, beam: 1, masts: 2, about: 'The ship you set out with.' },
+  brig: { label: 'Brig', cost: 2500, hp: 170, cannons: 6, hold: 60, crew: 22, speed: 63, len: 16.5, beam: 1, masts: 2, about: 'Faster, stronger and roomier all round.' },
+  merchantman: { label: 'Merchantman', cost: 5500, hp: 210, cannons: 4, hold: 130, crew: 24, speed: 54, len: 18.5, beam: 1.18, masts: 3, about: 'A great belly for cargo, but slow and lightly armed.' },
+  frigate: { label: 'Frigate', cost: 9000, hp: 280, cannons: 12, hold: 70, crew: 36, speed: 70, len: 20, beam: 0.94, masts: 3, about: 'Fast and heavily armed, a match for any warden.' },
+};
+export const TRADE_IN = 0.5; // share of its price a yard gives for the old ship
+
+// Buildings the player can pay for in a lawful port. Each stands for good, whatever becomes of the port.
+export const PATRON = {
+  tradehouse: { label: 'Trading house', cost: 1200, about: 'Better prices for you here, and a share of the port\'s trade each time you call. The richer the port, the more it earns.' },
+  drydock: { label: 'Dry dock', cost: 1500, about: 'Repairs at half price. Every refit and every kind of ship is for sale here.' },
+  battery: { label: 'Harbour battery', cost: 2000, about: 'Its guns fire on raiders that come near, and raids on its merchants do half the harm.' },
+  theatre: { label: 'Theatre', cost: 2800, about: 'Keeps the people content when luxuries run short, and draws twice as many sailors looking for work.' },
+};
+export const PURSE_CAP = 500; // most a trading house keeps aside for the player
 export const CONTRABAND = 8; // hold space taken by one lot of smuggled goods
 export const FOOD_CAP = 50, WATER_CAP = 50, FOOD_PRICE = 2, WATER_PRICE = 1, BALL_PRICE = 2;
 export const UPG = {

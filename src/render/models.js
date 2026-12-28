@@ -4,6 +4,7 @@
 import { TAU } from '../config.js';
 import { WALLS, ROOFS, THATCH, SLATE, STONE, TIMBER, DARK, COVE_WALLS, COVE_ROOFS, FLAG, INK, lit, rgb, mix } from './style.js';
 
+const GOLD = [232, 190, 98]; // the player's colours
 const WINDOW = [84, 70, 66], GLOW = [250, 206, 118];
 
 function face(part, pts, col, { ink = true, flat = false } = {}) {
@@ -120,6 +121,33 @@ const BUILD = {
     cyl(l, 0, 0, 4.4, 4, 0, 3, STONE); cyl(l, 0, 0, 3.2, 2.7, 3, 11, WALLS[2]); cyl(l, 0, 0, 2.7, 2.4, 11, 16, ROOFS[1]); cyl(l, 0, 0, 2.4, 2.1, 16, 23, WALLS[2]);
     cyl(l, 0, 0, 1.7, 1.7, 23, 26, [255, 226, 140], 8); cyl(l, 0, 0, 2.5, 0, 26, 29.5, ROOFS[1], 8);
   },
+  // The four buildings a player can pay for all fly the player's gold pennant
+  tradehouse(l) {
+    box(l, -1, 0, 15, 10, 0, 4.4, STONE, { wins: 1, door: true }); box(l, -1, 0, 15.8, 10.8, 4.4, 13, WALLS[2], { wins: 2, beams: true });
+    gable(l, -1, 0, 15.8, 10.8, 13, 6.4, ROOFS[1], WALLS[2]);
+    box(l, 8.4, 0, 3.4, 5, 0, 11, TIMBER); box(l, 9.6, 0, 7, 0.8, 11, 12, TIMBER); pole(l, 12.4, 0, 6, 11, 0.15, DARK); box(l, 12.4, 0, 2.4, 2.4, 3.8, 6, [186, 140, 96]);
+    flag(l, -8, 4, 25, GOLD);
+  },
+  drydock(l) {
+    for (const k of [-1, 1]) box(l, 0, k * 7.2, 28, 2, 0, 3.4, STONE);
+    box(l, -13, 0, 2, 13, 0, 3.4, STONE); box(l, 1, 0, 26, 12.4, 0, 0.4, [104, 128, 128]);
+    hull(l, 1.5, 0, 10.5, 3.8, 1.4, [150, 96, 56]); pole(l, 3, 0, 5, 15, 0.4);
+    for (const x of [-5, 1.5, 8]) for (const k of [-1, 1]) pole(l, x, k * 5, 0, 5.6, 0.3);
+    pole(l, -11, -7, 3, 20, 0.8); sheet(l, [[-11, -7, 20], [3, -3, 18], [3, -3, 16.8], [-11, -7, 18]], TIMBER); pole(l, 2.6, -3, 9, 17, 0.12, DARK);
+    flag(l, -13, 7, 18, GOLD);
+  },
+  battery(l) {
+    box(l, 0, 0, 24, 12, 0, 6, STONE); box(l, -6.5, 2.6, 7, 5, 6, 10, STONE, { door: true, wins: 1 }); hip(l, -6.5, 2.6, 7, 5, 10, 3, SLATE);
+    for (let i = 0; i < 5; i++) for (const k of [-1, 1]) box(l, -10.4 + i * 5.2, k * 5.4, 2.6, 1.2, 6, 8, STONE);
+    for (const x of [-7.8, -2.6, 2.6, 7.8]) for (const k of x < 0 ? [-1] : [-1, 1]) box(l, x, k * 5.2, 1.3, 5, 6.4, 7.7, [58, 60, 66]);
+    flag(l, 10, 0, 19, GOLD);
+  },
+  theatre(l) {
+    cyl(l, 0, 0, 10.4, 10.4, 0, 1.2, STONE, 14); cyl(l, 0, 0, 8.4, 8.4, 1.2, 10, WALLS[2], 14);
+    for (let i = 0; i < 14; i++) { const a = (i + 0.5) / 14 * TAU; pole(l, Math.cos(a) * 9.5, Math.sin(a) * 9.5, 1.2, 9.4, 0.6, WALLS[0]); }
+    cyl(l, 0, 0, 10.4, 10.4, 9.4, 10.8, STONE, 14); cyl(l, 0, 0, 9, 4.6, 10.8, 15, [96, 140, 124], 14); cyl(l, 0, 0, 4.6, 0, 15, 17, [96, 140, 124], 14);
+    pole(l, 0, 0, 16, 24, 0.35); sheet(l, [[0, 0, 24], [6, 0.6, 23], [6, 0.6, 20.4], [0, 0, 20]], GOLD);
+  },
   windmill(l) { cyl(l, 0, 0, 4, 2.6, 0, 12, WALLS[2], 9); cyl(l, 0, 0, 3.2, 0, 12, 16, ROOFS[0], 9); },
   shed(l) { box(l, 0, 0, 12, 8, 0, 4.6, TIMBER, { door: true, wins: 1 }); gable(l, 0, 0, 12, 8, 4.6, 3.8, ROOFS[3], TIMBER); },
   fisher(l, v, sail) { // built at ship size, then shrunk to a two-man boat
@@ -148,18 +176,21 @@ function hull(l, x, y, len, beam, z, col) {
   up.forEach((q, i) => { const j = (i + 1) % up.length; face(p, [lo[i], lo[j], up[j], q], col); });
 }
 const SHIPS = {
-  player: { hull: [140, 88, 48], sail: [250, 240, 214], masts: 2, flag: [232, 190, 98] },
+  player: { hull: [140, 88, 48], sail: [250, 240, 214], masts: 2, flag: GOLD },
+  brig: { hull: [128, 72, 44], sail: [250, 240, 214], masts: 2, size: 18.5, flag: GOLD },
+  merchantman: { hull: [164, 108, 58], sail: [246, 228, 186], masts: 3, size: 21, beam: 1.2, flag: GOLD },
+  frigate: { hull: [84, 50, 40], sail: [250, 240, 214], masts: 3, size: 23, flag: GOLD },
   trader: { hull: [156, 104, 60], sail: [236, 212, 164], masts: 2, flag: [214, 180, 114] },
   raider: { hull: [66, 48, 42], sail: [186, 50, 40], masts: 2, flag: [40, 30, 28] },
   warden: { hull: [66, 86, 112], sail: [128, 176, 216], masts: 3, flag: [54, 122, 198] },
 };
 function ship(l, kind, sailLevel) {
-  const s = SHIPS[kind], L = s.masts === 3 ? 20 : 16;
-  hull(l, 0, 0, L, L * 0.3, 0.4, s.hull);
+  const s = SHIPS[kind], L = s.size ?? (s.masts === 3 ? 20 : 16), up = Math.max(0, L - 20);
+  hull(l, 0, 0, L, L * 0.3 * (s.beam ?? 1), 0.4, s.hull);
   box(l, -L * 0.78, 0, L * 0.36, L * 0.36, 3.4, 6, s.hull, { wins: 1 });
   const at = s.masts === 3 ? [-0.5, 0.02, 0.52] : [-0.34, 0.32];
   for (const [i, f] of at.entries()) {
-    const x = f * L, h = 22 + (i === 1 ? 3 : 0);
+    const x = f * L, h = 22 + up + (i === 1 ? 3 : 0);
     pole(l, x, 0, 3, h, 0.4);
     const drop = [0.12, 0.55, 1][sailLevel], half = L * 0.34;
     for (const [z, hh, k] of [[h - 3, 7, 0.8], [h - 10.4, 8, 1]]) {

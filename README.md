@@ -41,6 +41,26 @@ The notice board in a tavern offers two or three quests at a time, and you can t
 
 A red seal marks where to go, at sea, on the chart and through the spyglass. Letters and contraband are lost if your ship goes down.
 
+## What to spend gold on
+
+**Bigger ships.** Major ports sell them, and take your old ship in part payment. Your crew, cargo and refits come along.
+
+| Ship | Gold | Hull | Cannons | Hold | Crew |
+|---|---|---|---|---|---|
+| Sloop | yours from the start | 100 | 4 | 30 | 16 |
+| Brig | 2,500 | 170 | 6 | 60 | 22 |
+| Merchantman | 5,500 | 210 | 4 | 130 | 24 |
+| Frigate | 9,000 | 280 | 12 | 70 | 36 |
+
+**Buildings.** In any lawful port, choose *Invest in the port*. What you pay for flies your gold pennant, helps the port grow, and stands even if the port declines.
+
+| Building | Gold | What it does |
+|---|---|---|
+| Trading house | 1,200 | Better prices for you, and a share of the port's trade to collect when you call |
+| Dry dock | 1,500 | Repairs at half price, with every refit and ship for sale |
+| Harbour battery | 2,000 | Fires on raiders nearby, and halves the harm of raids |
+| Theatre | 2,800 | Keeps people content when luxuries run short, and draws twice as many sailors |
+
 ## Controls
 
 | Key | Action |

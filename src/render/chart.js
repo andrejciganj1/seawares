@@ -155,6 +155,8 @@ function drawPortSymbol(p, px, py) {
     drawSprite(ctx, type, px + dx * 1.2, py + dy * 1.2, type === 'fort' ? 0.4 : (i % 3 - 1) * 0.35, { v: i, level: dev - at > 40 ? 2 : 1, scale: type === 'fort' ? 0.5 : big ? 0.7 : 0.85 });
     top = Math.min(top, py + dy - (type === 'church' ? 15 : type === 'lighthouse' || type === 'hall' ? 14 : 8));
   });
+  // Along the front, whatever the player has paid for
+  (p.town.works ?? []).forEach((type, i) => drawSprite(ctx, type, px - 24 + i * 16, py + 13, 0, { scale: 0.62 }));
   if (p.visited) { ctx.strokeStyle = '#8c281c'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px, top + 2); ctx.lineTo(px, top - 7); ctx.stroke(); ctx.fillStyle = '#b8402c'; ctx.fillRect(px, top - 7, 7, 4.5); top -= 8; }
   return top;
 }

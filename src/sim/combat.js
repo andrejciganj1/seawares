@@ -1,6 +1,6 @@
 import { RELOAD, BALL_V, BALL_LIFE, G } from '../config.js';
 import { clamp, angDiff, dist } from '../util.js';
-import { balls, parts, crates, state, player } from '../state.js';
+import { balls, parts, crates, state, player, shipLen } from '../state.js';
 import { audio } from '../audio.js';
 import { ports } from '../world/ports.js';
 import { recordRaid, recordRaiderSunk } from '../world/growth.js';
@@ -26,7 +26,7 @@ export function fire(s, side) {
   const dir = s.a + side * Math.PI / 2;
   const c = Math.cos(s.a), sn = Math.sin(s.a);
   for (let i = 0; i < n; i++) {
-    const off = (i - (n - 1) / 2) * 7, d = dir + (Math.random() - 0.5) * 0.14;
+    const off = (i - (n - 1) / 2) * Math.min(7, shipLen(s) * 2 / n), d = dir + (Math.random() - 0.5) * 0.14;
     const x = s.x + c * off + Math.cos(dir) * 9, y = s.y + sn * off + Math.sin(dir) * 9;
     balls.push({ x, y, vx: Math.cos(d) * BALL_V + c * s.v * 0.5, vy: Math.sin(d) * BALL_V + sn * s.v * 0.5, life: BALL_LIFE, owner: s });
     parts.push({ x, y, vx: Math.cos(d) * 30, vy: Math.sin(d) * 30, life: 0.6, max: 0.6, r: 5, col: '230,230,230' });

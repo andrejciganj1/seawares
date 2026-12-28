@@ -1,9 +1,9 @@
 // The rules of dealing with a port. No DOM or sound here: each function changes the game state
 // and returns how much was actually traded (0 or false when nothing happened).
-import { FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, KIND } from './config.js';
+import { FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, HULLS, PATRON } from './config.js';
 import { state, upg, player } from './state.js';
-import { recordTrade, recordDelivery, PLAYER_WEIGHT } from './world/growth.js';
-import { promised, buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed } from './economy.js';
+import { recordTrade, recordDelivery, PLAYER_WEIGHT, hasWork, applyTown } from './world/growth.js';
+import { promised, buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed, shipCost, sellsShips } from './economy.js';
 
 const useStock = (p, g, amount) => { p.stock[g] = Math.max(0, p.stock[g] - amount); };
 
@@ -74,9 +74,39 @@ export function buyUpgrade(p, k) {
   if (!p.upgrades.includes(k) || upg[k] >= UPG[k].max || state.gold < cost) return false;
   state.gold -= cost; upg[k]++;
   useStock(p, UPG_MAT[k], 12);
-  if (k === 'hull') { player.maxHp += 40; player.hp += 40; }
-  if (k === 'cannons') player.cannons += 2;
-  if (k === 'hold') state.hold += 20;
-  if (k === 'sails') player.speed = KIND.player.speed * (1 + upg.sails * 0.08);
+  if (k === 'hull') player.hp += 40;
+  fitOut();
   return true;
+}
+/** Work out what the player's ship can do from its hull and refits. */
+export function fitOut() {
+  const h = HULLS[state.ship];
+  state.hold = h.hold + upg.hold * 20;
+  Object.assign(player, { maxHp: h.hp + upg.hull * 40, cannons: h.cannons + upg.cannons * 2, speed: h.speed * (1 + upg.sails * 0.08), maxCrew: h.crew });
+}
+/** Swap ships at a yard, taking crew, cargo and refits along. */
+export function buyShip(p, k) {
+  const cost = shipCost(k);
+  if (!sellsShips(p) || k === state.ship || state.gold < cost || cargoUsed() > HULLS[k].hold + upg.hold * 20) return false;
+  state.gold -= cost; state.ship = k;
+  fitOut();
+  player.hp = player.maxHp;
+  player.crew = Math.min(player.crew, player.maxCrew);
+  state.ammo = Math.min(state.ammo, ballCap());
+  return true;
+}
+/** Pay for a building in a port. */
+export function fundWork(p, k) {
+  if (p.pirate || hasWork(p, k) || state.gold < PATRON[k].cost || !p.plan.lots.some(l => l.fund === k)) return false;
+  state.gold -= PATRON[k].cost;
+  p.town.works.push(k);
+  applyTown(p);
+  return true;
+}
+/** Take what the player's trading house has earned since the last visit. */
+export function collectPurse(p) {
+  const got = Math.floor(p.town.purse);
+  if (got <= 0) return 0;
+  p.town.purse -= got; state.gold += got;
+  return got;
 }

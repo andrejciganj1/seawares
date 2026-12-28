@@ -1,4 +1,4 @@
-import { FOOD_CAP, WATER_CAP } from './config.js';
+import { FOOD_CAP, WATER_CAP, HULLS, KIND } from './config.js';
 
 export const state = {
   chartDirty: true,
@@ -9,6 +9,7 @@ export const state = {
   time: 0,
   gold: 250,
   hold: 30,
+  ship: 'sloop', // which of HULLS the player sails
   notoriety: 0,
   docked: -1,
   lastPort: 0,
@@ -46,6 +47,9 @@ export const upg = { hull: 0, cannons: 0, hold: 0, sails: 0 };
 
 export let player = null;
 export function setPlayer(s) { player = s; }
+
+/** Length of a ship in world px. */
+export const shipLen = s => s === player ? HULLS[state.ship].len : KIND[s.kind].len;
 
 export const storms = [];
 
