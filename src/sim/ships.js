@@ -5,7 +5,7 @@ import { ships, state, player, setPlayer, storms } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { pointFree, findPath } from '../world/nav.js';
 import { ports, lawfulPorts, piratePorts, route, inHarbour } from '../world/ports.js';
-import { recordTrade, settleTrade } from '../world/growth.js';
+import { appeal, recordTrade, settleTrade } from '../world/growth.js';
 import { fitOut } from '../trade.js';
 import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
@@ -168,7 +168,7 @@ export function planTrip(s) {
     if (d === s.port) continue;
     const dp = ports[d], len = Math.hypot(dp.dx - p.dx, dp.dy - p.dy);
     for (let g = 0; g < G; g++) {
-      const score = (price(dp, g) - price(p, g)) * Math.min(30, p.stock[g] * 0.3) / (len + 800);
+      const score = (price(dp, g) - price(p, g)) * Math.min(30, p.stock[g] * 0.3) / (len + 800) * appeal(dp.town);
       if (score > best) { best = score; bestG = g; bestD = d; }
     }
   }

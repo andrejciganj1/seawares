@@ -42,6 +42,7 @@ function isValid(d) {
       && d.ships.length === ships.length
       && d.ships.every((s, i) => s.kind === ships[i].kind && [s.x, s.y, s.a, s.v, s.hp].every(Number.isFinite))
       && (d.ship === undefined || Object.hasOwn(HULLS, d.ship))
+      && d.ports.every(p => !p.town?.burnt || Array.isArray(p.town.burnt) && p.town.burnt.every(Number.isInteger) && Number.isFinite(p.town.noted))
       && d.ports.every(p => !p.town?.works || p.town.works.every(k => Object.hasOwn(PATRON, k)) && Number.isFinite(p.town.purse)) // nor did older towns have these
       && d.storms.length === storms.length && Array.isArray(d.crates) && Array.isArray(d.reveals)
       && [d.quests, ...d.ports.map(p => p.offers)].every(list => !list || list.every(validQuest)) // older saves have none
@@ -58,7 +59,7 @@ export function restore(d) {
   state.ship = d.ship ?? 'sloop';
   for (const k in upg) upg[k] = d.upg[k];
   d.ports.forEach((p, i) => {
-    p.town = { ...ports[i].town, ...p.town }; // older saves lack some or all of it
+    p.town = { ...ports[i].town, burnt: [], noted: p.town?.dev ?? ports[i].town.dev, ...p.town }; // older saves lack some or all of it
     Object.assign(ports[i], pick({ offers: null, offersAt: 0, ...p }, PORT_KEYS));
     if (!ports[i].pirate) applyTown(ports[i]);
   });

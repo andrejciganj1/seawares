@@ -4,10 +4,8 @@ import { installDom } from './dom-stub.js';
 
 const dom = installDom({ search: '?seed=42' });
 await import('../src/main.js');
-const { state, player, ships } = await import('../src/state.js');
-const { islands } = await import('../src/world/terrain.js');
+const { state, ships } = await import('../src/state.js');
 const { serialize } = await import('../src/save.js');
-const { paintIslandTerrain } = await import('../src/render/islands.js');
 const { rememberPositions, drawBetweenSteps } = await import('../src/render/interpolate.js');
 
 dom.step(60); // let the fake clock catch up with load time
@@ -42,26 +40,4 @@ test('drawing between steps never alters the simulation, and respawns are not sm
   assert.ok(Math.abs(seen[0] - (x - 0.75)) < 1e-6);
   assert.equal(seen[1], ox);
   assert.equal(JSON.stringify(serialize()), before);
-});
-test('only nearby island pictures are kept in memory', () => {
-  for (const is of islands) {
-    Object.assign(player, { x: is.x, y: is.y - is.r * 1.6, v: 0 });
-    dom.step(1);
-    assert.ok(is.terrain && is.foliage);
-    assert.ok(islands.filter(i => i.terrain || i.foliage).length <= 6);
-  }
-});
-test('an approaching island is painted before it is visible', () => {
-  const is = islands[0], r = is.r * 1.28, halfW = innerWidth / 2 / 1.45;
-  Object.assign(player, { x: is.x + (is.x < 9600 ? 1 : -1) * (r + halfW + 800), y: is.y, v: 0 });
-  is.terrain = is.foliage = null;
-  dom.step(1);
-  assert.ok(!is.terrain, 'spread over several frames');
-  dom.step(120);
-  assert.ok(is.terrain && is.foliage);
-});
-test('painting an island takes many small slices', () => {
-  let n = 0;
-  for (const _ of paintIslandTerrain(islands[0])) n++;
-  assert.ok(n > 30);
 });

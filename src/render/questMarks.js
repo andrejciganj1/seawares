@@ -25,20 +25,20 @@ function cross(x, y, r, width) {
   }
 }
 /** In the world, among the ships and towns. */
-export function drawQuestsAtSea(visible) {
+export function drawQuestsAtSea(visible, place) {
   for (const q of state.quests) {
     const t = questTarget(q);
     if (!t || !visible(t, 120)) continue;
-    const bob = Math.sin(state.time * 2.2) * 2.5;
+    const bob = Math.sin(state.time * 2.2) * 2.5, [x, y] = place(t);
     if (q.kind === 'treasure') {
       ctx.globalAlpha = 0.8 + 0.2 * Math.sin(state.time * 2.2);
-      cross(t.x, t.y, 15, 5);
+      cross(x, y, 15, 5);
       ctx.globalAlpha = 1;
     } else if (q.kind === 'hunt') {
-      drawSeal(ctx, t.x, t.y - 50 + bob, 7);
+      drawSeal(ctx, x, y - 50 + bob, 7);
       ctx.font = 'italic bold 11px Georgia'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = PAPER; ctx.fillStyle = '#8c1a12';
-      ctx.strokeText(q.name, t.x, t.y - 28); ctx.fillText(q.name, t.x, t.y - 28);
-    } else drawSeal(ctx, t.x, t.y - 26 + bob, 9);
+      ctx.strokeText(q.name, x, y - 28); ctx.fillText(q.name, x, y - 28);
+    } else drawSeal(ctx, x, y - 26 + bob, 9);
   }
 }
 /** On the chart, whose top left corner is (x, y) and which shows a unit of the world as `sc` pixels. */

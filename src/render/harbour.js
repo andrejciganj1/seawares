@@ -2,7 +2,7 @@
 import { clamp } from '../util.js';
 import { state, ships, player } from '../state.js';
 import { sampleHf } from '../world/terrain.js';
-import { drawVista, asSeen } from './vista.js';
+import { view3d, asSeen } from './view3d.js';
 
 const FOV = 0.94, HORIZON = 0.47, FRAME_MS = 1000 / 20;
 let lastDraw = -1e9;
@@ -11,7 +11,7 @@ function viewpoint(p) {
   const a = Math.atan2(p.dy - p.y, p.dx - p.x), c = Math.cos(a), s = Math.sin(a);
   let d = 235; // as far back as open water allows
   while (d > 120 && [0, 25, 50].some(k => sampleHf(p.x + c * (d + k), p.y + s * (d + k)) > 0.1)) d -= 10;
-  return { a, d, view: { x: p.x + c * d, y: p.y + s * d, z: 34, a: a + Math.PI, fov: FOV, range: 1000 } };
+  return { a, d, view: { x: p.x + c * d, y: p.y + s * d, z: 34, a: a + Math.PI, fov: FOV, range: 1000, lit: true } };
 }
 
 /** Paint the port on a canvas and return where its market, inn and yard are: { market: [x, y], … } as fractions. */
@@ -22,7 +22,7 @@ export function drawHarbour(canvas, p, now = performance.now(), force = false) {
   const berth = Math.min(d - 95, 58);
   const mine = asSeen({ x: p.x + Math.cos(a) * berth - Math.sin(a) * 34, y: p.y + Math.sin(a) * berth + Math.cos(a) * 34, a: a + Math.PI / 2 - 0.5, kind: 'player', sailNow: 0 });
   const others = ships.filter(s => s !== player && !s.dead && Math.hypot(s.x - view.x, s.y - view.y) > 130 && Math.hypot(s.x - mine.x, s.y - mine.y) > 40).map(asSeen);
-  const cam = drawVista(g, view, w, h, h * HORIZON, [mine, ...others]);
+  const cam = view3d.vista(g, view, w, h, h * HORIZON, [mine, ...others]);
   if (state.stormDark > 0.01) { g.fillStyle = `rgba(18, 26, 38, ${(state.stormDark * 0.5).toFixed(3)})`; g.fillRect(0, 0, w, h); }
   const spots = {};
   for (const type of ['market', 'inn', 'yard']) {

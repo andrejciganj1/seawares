@@ -12,7 +12,8 @@ const E = await import('../src/economy.js');
 const { HULLS, PATRON, GOODS, PURSE_CAP } = await import('../src/config.js');
 const { updateBatteries } = await import('../src/sim/battery.js');
 const { resetShip } = await import('../src/sim/ships.js');
-const { standing } = await import('../src/render/towns.js');
+const { plotLook } = await import('../src/render3d/land.js');
+const standing = (p, lot) => plotLook(p, lot, p.plan.lots.indexOf(lot)).split('|')[0];
 const { serialize, restore } = await import('../src/save.js');
 const { openPanel, closePanel, renderPortPanel, refreshPanel } = await import('../src/ui/port.js');
 
@@ -70,9 +71,9 @@ test('nearly every port has room for all four buildings, and they stand only onc
   for (const i of lawfulPorts) for (const k in PATRON) {
     const p = ports[i], lot = p.plan.lots.find(l => l.fund === k);
     if (!lot) { missing++; assert.equal(T.fundWork(p, k), false); continue; }
-    p.town.dev = p.town.peak = 100; assert.equal(standing(p, lot), null);
+    p.town.dev = p.town.peak = 100; assert.equal(standing(p, lot), '');
     assert.ok(T.fundWork(p, k)); assert.equal(T.fundWork(p, k), false);
-    p.town.dev = 0; assert.equal(standing(p, lot).type, k);
+    p.town.dev = 0; assert.equal(standing(p, lot), k);
     state.gold = 50000;
   }
   assert.ok(missing <= 3, `${missing} plots missing`);

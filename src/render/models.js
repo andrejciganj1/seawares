@@ -201,14 +201,14 @@ function ship(l, kind, sailLevel) {
   }
 }
 
-const cache = new Map(), keys = new Map();
+const cache = new Map();
 export function model(type, v = 0, level = 0, cove = false) {
   const key = `${type}|${v}|${level}|${cove}`;
   let m = cache.get(key);
   if (!m) {
     m = [];
     if (SHIPS[type]) ship(m, type, level); else BUILD[type](m, v, level, cove);
-    cache.set(key, m); keys.set(m, key);
+    cache.set(key, m);
   }
   return m;
 }
@@ -273,27 +273,4 @@ export function sprite(type, v, level, cove, a) {
 export function drawSprite(g, type, x, y, a = 0, { v = 0, level = 0, cove = false, scale = 1 } = {}) {
   const s = sprite(type, v, level, cove, a);
   g.drawImage(s.canvas, x - s.half * scale, y - (s.half + s.rise) * scale, s.half * 2 * scale, (s.half * 2 + s.rise) * scale);
-}
-
-// --- Eye-level sprites, for the spyglass and harbour ---
-const SIDE_ANGLES = 48, HAZES = 8, GROW = 1.2, MAX_SIDE = 900, sides = new Map();
-/** Draw a model as seen from a distance: `a` is its angle relative to the line of sight, `k` its size in screen px per world px. */
-export function drawFromAfar(g, m, x, y, a, k, haze) {
-  const ai = ((Math.round(a / TAU * SIDE_ANGLES) % SIDE_ANGLES) + SIDE_ANGLES) % SIDE_ANGLES, ki = Math.ceil(Math.log(k) / Math.log(GROW)), hi = Math.round(haze * HAZES);
-  const key = `${keys.get(m)}|${ai}|${ki}|${hi}`, res = GROW ** ki;
-  let s = sides.get(key);
-  if (!s) {
-    let half = 4, top = 4;
-    for (const p of m) for (const f of p.f) for (const q of f.pts) { half = Math.max(half, Math.hypot(q[0], q[1]) + 1.5); top = Math.max(top, q[2] + 1.5); }
-    const low = 4 + half * 0.14, canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(half * 2 * res); canvas.height = Math.ceil((top + low) * res);
-    const c = canvas.getContext('2d');
-    c.setTransform(res, 0, 0, res, half * res, top * res);
-    // Looking along +x from slightly above: across is y, up is z
-    drawModel(c, m, { x: 0, y: 0, a: ai / SIDE_ANGLES * TAU }, { parallel: true, eye: [-1, 0, 0.12], project: (px, py, pz) => [py, -pz - px * 0.12] }, { haze: hi / HAZES, ink: res < 0.45 ? 0 : Math.min(0.4, 1.5 / res) });
-    s = { canvas, half, top, low };
-    if (sides.size >= MAX_SIDE) sides.clear();
-    sides.set(key, s);
-  }
-  g.drawImage(s.canvas, x - s.half * k, y - s.top * k, s.half * 2 * k, (s.top + s.low) * k);
 }

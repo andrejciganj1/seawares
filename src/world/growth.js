@@ -5,6 +5,7 @@ import { clamp } from '../util.js';
 
 const TRADE_MEMORY = 300, RAID_MEMORY = 420; // seconds until activity is mostly forgotten
 const TRADE_HALF = 11;       // recent cargoes at which an untroubled port settles halfway up the scale
+const TRADE_CURVE = 1.6;     // above 1, busy ports pull ahead and quiet ones fall behind instead of all settling in the middle
 const RAID_BITE = 0.16;      // how strongly each recent raid holds a port back
 const GROW_TIME = 520;       // seconds to close most of the gap to where trade is taking the port
 const RAID_SHOCK = 1.6;      // prosperity lost on the spot when a merchant is taken
@@ -15,6 +16,7 @@ const CATCH = 0.06;          // trade brought by one landed catch
 const LUXURY_BONUS = 2.2;    // a luxury the port is asking for does more for it than another load of grain
 const PLENTY = 20;           // stock of a luxury at which nobody in the port goes without
 const UNREST = 0.3;          // share of its potential a rich port loses when it has no luxuries at all
+const BURNING = 0.4;         // recent raids above which a port that shrinks does so by fire
 const MAX_WANTS = 4;
 const WORK_PULL = 1.6;       // steady trade drawn in by each building the player has paid for
 const PURSE_RATE = 0.35 / 60; // gold a trading house earns per second for each point of prosperity
@@ -27,11 +29,11 @@ export const PLAYER_WEIGHT = 4; // the player is one ship among a hundred, so th
 /** Starting state for a port: trade already matches its size, so nothing lurches when the voyage begins. */
 export function foundTown(size, luck) {
   const dev = (size === 1 ? 10 : size === 2 ? 40 : 64) + luck * 13;
-  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev), comfort: 1, fish: boatsFor(dev) * 2.4, works: [], purse: 0 });
+  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev), comfort: 1, fish: boatsFor(dev) * 2.4, works: [], purse: 0, burnt: [], noted: dev });
 }
 /** Set trade to the level that would just keep the port at its present size. */
 export function settleTrade(t) {
-  t.trade = TRADE_HALF * t.dev / (100 - t.dev);
+  t.trade = TRADE_HALF * (t.dev / (100 - t.dev)) ** (1 / TRADE_CURVE);
   return t;
 }
 
@@ -42,8 +44,11 @@ export function stageFor(dev, current = -1) {
   return s === current - 1 && dev > STAGES[current].at - 3 ? current : s;
 }
 
+/** How attractive a port is to merchants: prosperous ports draw them in, and word of raiding keeps them away. */
+export const appeal = t => (0.2 + t.dev / 45) / (1 + t.raid * 0.2);
+const busy = trade => trade ** TRADE_CURVE / (trade ** TRADE_CURVE + TRADE_HALF ** TRADE_CURVE);
 /** Where the port is heading if trade and raiding stay as they are. */
-export const outlook = t => 100 * drawn(t) / (drawn(t) + TRADE_HALF) / (1 + t.raid * RAID_BITE) * (1 - UNREST * refinement(t) * (1 - t.comfort));
+export const outlook = t => 100 * busy(drawn(t)) / (1 + t.raid * RAID_BITE) * (1 - UNREST * refinement(t) * (1 - t.comfort));
 /** How much the townspeople have come to expect luxuries, 0 to 1. */
 const refinement = t => clamp((t.dev - 30) / 45, 0, 1);
 /** Fishing boats a port can support. */
@@ -68,11 +73,20 @@ export function recordCatch(p) {
   p.town.fish += 1;
   p.town.trade += CATCH;
 }
+/** Note which buildings a shrinking port loses to raiders; the rest are simply left empty. Rebuilt or cleared plots are forgotten. */
+function noteLosses(p) {
+  const t = p.town, was = t.noted;
+  if (Math.abs(was - t.dev) < 0.2 || !p.plan) return;
+  t.noted = t.dev;
+  t.burnt = t.burnt.filter(i => p.plan.lots[i]?.at > t.dev && p.plan.lots[i].at < t.peak);
+  if (t.raid > BURNING) p.plan.lots.forEach((l, i) => { if (!l.fund && l.at > t.dev && l.at <= was && !t.burnt.includes(i)) t.burnt.push(i); });
+}
 export function recordRaid(p, weight = 1) {
   if (p.pirate) return;
   if (hasWork(p, 'battery')) weight /= 2;
   p.town.raid += weight;
   p.town.dev = Math.max(0, p.town.dev - RAID_SHOCK * weight);
+  noteLosses(p);
 }
 /** Driving raiders off calms the waters around a port. */
 export function recordRaiderSunk(p) {
@@ -92,6 +106,7 @@ export function growTown(p, dt) {
   if (hasWork(p, 'tradehouse')) t.purse = Math.min(PURSE_CAP, t.purse + t.dev * PURSE_RATE * dt);
   t.dev = clamp(t.dev + (outlook(t) - t.dev) * dt / GROW_TIME, 0, 100);
   t.peak = Math.max(t.dev, t.peak - RUIN_TIME * dt);
+  noteLosses(p);
   const was = t.stage;
   t.stage = stageFor(t.dev, was);
   applyTown(p);

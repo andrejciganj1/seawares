@@ -5,19 +5,20 @@ import { installDom } from './dom-stub.js';
 const dom = installDom({ search: '?seed=42' });
 await import('../src/main.js');
 const { ports, lawfulPorts } = await import('../src/world/ports.js');
-const { growTown, recordTrade, recordRaid, recordRaiderSunk, foundTown, stageFor, trend, outlook, recordDelivery, applyTown, boatsFor, missingLuxuries } = await import('../src/world/growth.js');
+const { appeal, growTown, recordTrade, recordRaid, recordRaiderSunk, foundTown, stageFor, trend, outlook, recordDelivery, applyTown, boatsFor, missingLuxuries } = await import('../src/world/growth.js');
 const { state, ships, player, boats } = await import('../src/state.js');
 const { damage } = await import('../src/sim/combat.js');
 const { launchBoats, updateBoats, hitBoat, afloat } = await import('../src/sim/fishing.js');
 const { serialize, restore } = await import('../src/save.js');
-const { standing } = await import('../src/render/towns.js');
+const { plotLook } = await import('../src/render3d/land.js');
+const looks = p => p.plan.lots.map((l, i) => plotLook(p, l, i)).filter(Boolean);
 const { sampleHf } = await import('../src/world/terrain.js');
 const { growthReport } = await import('../src/ui/port.js');
 const { STAGES, LUXURIES, GOODS } = await import('../src/config.js');
 
 const port = () => { const p = ports[lawfulPorts[1]]; p.town = foundTown(2, 0.3); return p; };
 const run = (p, seconds, each = () => {}) => { for (let i = 0; i < seconds; i++) { each(i); growTown(p, 1); } };
-const built = p => p.plan.lots.filter(l => standing(p, l) && standing(p, l).type !== 'ruin').length;
+const built = p => looks(p).filter(k => k.endsWith('|')).length;
 
 test('trade makes a port grow, and its town, stock and crew with it', () => {
   const p = port(), dev = p.town.dev, houses = built(p), stock = p.maxStock;
@@ -36,7 +37,7 @@ test('the same trade with raiding on top leaves a smaller port', () => {
 test('a raid leaves ruins, which are cleared in time', () => {
   const p = port();
   recordRaid(p, 3);
-  const ruins = () => p.plan.lots.filter(l => standing(p, l)?.type === 'ruin').length;
+  const ruins = () => looks(p).filter(k => k.endsWith('|burnt')).length;
   assert.ok(ruins() > 0);
   run(p, 900, i => { if (i % 15 === 0) recordTrade(p, 30, 1); }); // a port left without trade would go on emptying
   assert.ok(p.town.peak >= p.town.dev && p.town.peak - p.town.dev < 1);
@@ -164,4 +165,36 @@ test('saves from before luxuries and fishing still load', () => {
   old.ports.forEach(q => { delete q.town.comfort; delete q.town.fish; });
   assert.ok(restore(old));
   assert.ok(ports.every(q => Number.isFinite(q.town.fish) && Number.isFinite(q.town.comfort)));
+});
+test('buildings lost to raiders are remembered as burnt, those lost to poor trade are not', () => {
+  const p = port();
+  p.town.trade = 0;
+  run(p, 600);
+  assert.ok(p.town.dev < p.town.noted + 0.2 && p.town.peak > p.town.dev);
+  assert.equal(p.town.burnt.length, 0);
+  for (let i = 0; i < 4; i++) recordRaid(p, 1);
+  assert.ok(p.town.burnt.length > 0);
+  assert.ok(p.town.burnt.every(i => p.plan.lots[i].at > p.town.dev));
+  run(p, 2400, i => { if (i % 5 === 0) recordTrade(p, 30, 2); });
+  assert.equal(p.town.burnt.length, 0, 'rebuilt plots are forgotten');
+});
+test('busy ports pull ahead, quiet ones fall behind, and an untroubled port holds its size', () => {
+  const t = foundTown(2, 0.3);
+  assert.ok(Math.abs(outlook({ ...t, comfort: 1 }) - t.dev) < 0.01);
+  const at = trade => outlook({ ...t, trade });
+  assert.ok(at(22) > 70 && at(5.5) < 30);
+});
+test('merchants favour prosperous ports and avoid raided ones', () => {
+  const t = foundTown(2, 0.3);
+  assert.ok(appeal({ ...t, dev: 80 }) > appeal(t));
+  assert.ok(appeal({ ...t, raid: 3 }) < appeal(t));
+  assert.ok(appeal({ ...t, dev: 0 }) > 0, 'even a hamlet can be traded back to life');
+});
+test('burnt plots are saved, and older saves without them still load', () => {
+  const p = port(); recordRaid(p, 3);
+  const burnt = [...p.town.burnt], snap = serialize();
+  p.town.burnt = [];
+  assert.ok(restore(snap)); assert.deepEqual(p.town.burnt, burnt);
+  const old = serialize(); old.ports.forEach(q => { delete q.town.burnt; delete q.town.noted; });
+  assert.ok(restore(old)); assert.ok(ports.every(q => Array.isArray(q.town.burnt)));
 });
