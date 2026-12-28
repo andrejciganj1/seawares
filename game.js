@@ -1461,7 +1461,7 @@ addEventListener('pointerdown', () => audio.init(), { passive: true });
 addEventListener('keydown', e => {
   audio.init();
   const k = e.key.toLowerCase();
-  if (k === ' ') e.preventDefault();
+  if (k === ' ' && docked < 0) e.preventDefault(); // in port, Space activates the focused button
   if (e.repeat) return;
   keys[k] = true;
   if (k === 'v') { audio.toggleMute(); return; }
@@ -1520,6 +1520,8 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+// The keyup is never delivered if focus leaves while a key is held, so release everything
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const zoom = ZOOM;
 
 function playerFire(side) {
@@ -1545,15 +1547,15 @@ function harbourSceneSVG(p) {
   return `<div class="scene-wrap">
     <img class="scene-img" src="${img}" alt="${p.name}">
     <div class="scene-vignette"></div>
-    <div class="hotspot" data-tab="market" style="left:2%;top:14%;width:31%;height:74%">
+    <button type="button" class="hotspot" data-tab="market" style="left:2%;top:14%;width:31%;height:74%">
       <span class="hs-label">${mLbl}</span><span class="hs-sub">${mSub}</span>
-    </div>
-    <div class="hotspot" data-tab="tavern" style="left:34.5%;top:12%;width:31%;height:76%">
+    </button>
+    <button type="button" class="hotspot" data-tab="tavern" style="left:34.5%;top:12%;width:31%;height:76%">
       <span class="hs-label">${tLbl}</span><span class="hs-sub">${tSub}</span>
-    </div>
-    <div class="hotspot" data-tab="shipyard" style="left:67%;top:14%;width:31%;height:74%">
+    </button>
+    <button type="button" class="hotspot" data-tab="shipyard" style="left:67%;top:14%;width:31%;height:74%">
       <span class="hs-label">${yLbl}</span><span class="hs-sub">${ySub}</span>
-    </div>
+    </button>
   </div>`;
 }
 
@@ -1563,9 +1565,9 @@ function marketSceneSVG(p) {
     const cls = (marketSel === i ? ' active' : '') + (!p.pirate && p.produces.includes(i) ? ' prod' : !p.pirate && p.wants.includes(i) ? ' want' : '');
     const priceTxt = p.pirate ? `Sell ${sellPrice(p, i)}g` : `${buyPrice(p, i)}g / ${sellPrice(p, i)}g`;
     const badge = player.cargo[i] > 0 ? `<span class="sc">${player.cargo[i]}</span>` : '';
-    chips += `<div class="stall-chip${cls}" data-msel="${i}">${badge}<span class="sn">${GOODS[i].n}</span><span class="sp">${priceTxt}</span></div>`;
+    chips += `<button type="button" class="stall-chip${cls}" data-msel="${i}">${badge}<span class="sn">${GOODS[i].n}</span><span class="sp">${priceTxt}</span></button>`;
   }
-  chips += `<div class="stall-chip${marketSel === 'prov' ? ' active' : ''}" data-msel="prov"><span class="sn">Provisions</span><span class="sp">Food ${foodPrice(p)}g · H2O ${WATER_PRICE}g</span></div>`;
+  chips += `<button type="button" class="stall-chip${marketSel === 'prov' ? ' active' : ''}" data-msel="prov"><span class="sn">Provisions</span><span class="sp">Food ${foodPrice(p)}g · H2O ${WATER_PRICE}g</span></button>`;
   return `<div class="scene-wrap">
     <img class="scene-img" src="assets/market.jpg" alt="Market Square">
     <div class="scene-vignette"></div>
@@ -1578,18 +1580,18 @@ function tavernSceneSVG(p) {
     <img class="scene-img" src="assets/tavern.jpg" alt="Harbour Tavern">
     <div class="scene-vignette"></div>
     <div class="bard-notes"><span>♪</span><span>♫</span></div>
-    <div class="hotspot${tavSel === 'bartender' ? ' active' : ''}" data-tav="bartender" style="left:2%;top:16%;width:30%;height:76%">
+    <button type="button" class="hotspot${tavSel === 'bartender' ? ' active' : ''}" data-tav="bartender" style="left:2%;top:16%;width:30%;height:76%">
       <span class="hs-label">${p.pirate ? 'Shady Fixer' : 'Bartender'}</span>
       <span class="hs-sub">${p.pirate ? 'Clear your bounty' : 'Charts & cove rumours'}</span>
-    </div>
-    <div class="hotspot${tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:16%;width:32%;height:76%">
+    </button>
+    <button type="button" class="hotspot${tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:16%;width:32%;height:76%">
       <span class="hs-label">${p.pirate ? 'Buccaneers' : 'Sailors'}</span>
       <span class="hs-sub">Hire crew (${Math.floor(p.crewAvail)} available)</span>
-    </div>
-    <div class="hotspot${tavSel === 'bard' ? ' active' : ''}" data-tav="bard" style="left:68%;top:16%;width:30%;height:76%">
+    </button>
+    <button type="button" class="hotspot${tavSel === 'bard' ? ' active' : ''}" data-tav="bard" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Tavern Bard ♪</span>
       <span class="hs-sub">Click to switch sea shanty</span>
-    </div>
+    </button>
   </div>`;
 }
 
@@ -1598,18 +1600,18 @@ function shipyardSceneSVG(p) {
   return `<div class="scene-wrap">
     <img class="scene-img" src="assets/shipyard.jpg" alt="Shipyard & Drydock">
     <div class="scene-vignette"></div>
-    <div class="hotspot${yardSel === 'ammo' ? ' active' : ''}" data-yard="ammo" style="left:2%;top:16%;width:30%;height:76%">
+    <button type="button" class="hotspot${yardSel === 'ammo' ? ' active' : ''}" data-yard="ammo" style="left:2%;top:16%;width:30%;height:76%">
       <span class="hs-label">Blacksmith · Shot</span>
       <span class="hs-sub">Cannonballs (${ammo}/${ballCap()})</span>
-    </div>
-    <div class="hotspot${yardSel === 'repair' ? ' active' : ''}" data-yard="repair" style="left:34%;top:14%;width:32%;height:78%">
+    </button>
+    <button type="button" class="hotspot${yardSel === 'repair' ? ' active' : ''}" data-yard="repair" style="left:34%;top:14%;width:32%;height:78%">
       <span class="hs-label">Drydock · Repairs</span>
       <span class="hs-sub">Hull integrity: ${hullPct}%</span>
-    </div>
-    <div class="hotspot${yardSel === 'upgrades' ? ' active' : ''}" data-yard="upgrades" style="left:68%;top:16%;width:30%;height:76%">
+    </button>
+    <button type="button" class="hotspot${yardSel === 'upgrades' ? ' active' : ''}" data-yard="upgrades" style="left:68%;top:16%;width:30%;height:76%">
       <span class="hs-label">Shipwright · Upgrades</span>
       <span class="hs-sub">${p.upgrades.length} available here</span>
-    </div>
+    </button>
   </div>`;
 }
 
@@ -1725,6 +1727,10 @@ function renderPortPanel() {
   }
 
   const backBtn = portTab !== 'overview' ? `<button class="back-btn" data-tab="overview">← Harbour</button>` : '';
+  // Re-rendering replaces the buttons, so remember which one had keyboard focus
+  const hadFocus = panel.contains(document.activeElement);
+  const focusSel = hadFocus && Object.entries(document.activeElement.dataset)
+    .filter(([a]) => a !== 'k').map(([a, v]) => `[data-${a}="${v}"]`).join('');
   panel.innerHTML = `
     <div class="p-head">
       <div class="p-title">
@@ -1752,6 +1758,7 @@ function renderPortPanel() {
   cells = {};
   panel.querySelectorAll('[data-k]').forEach(el => { cells[el.dataset.k] = el; });
   refreshPanel();
+  if (hadFocus) ((focusSel && panel.querySelector(focusSel)) || panel.querySelector('.scene-wrap .active') || panel.querySelector('.scene-wrap button')).focus();
 }
 
 function openPanel(pi) {
@@ -3619,7 +3626,7 @@ function frame(now) {
     fpsFrames = 0; fpsAcc = 0;
   }
   update(dt);
-  render();
+  if (docked < 0) render(); // the port panel is opaque and covers the whole canvas
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
