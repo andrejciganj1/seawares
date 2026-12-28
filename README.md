@@ -59,6 +59,8 @@ Defeating any ship and finishing a quest raise morale for a while, and losing sa
 | Short rations, hunger and thirst | Fill up in port |
 | Heavy storms | Sail out of them |
 
+Rum, sold with the provisions at 4 gold a measure, adds 12 for as long as there is some aboard. The crew drinks it alongside the water, so the water lasts longer, and lives on it when the water is gone.
+
 The *Sailors* table in a tavern shows what is moving morale and by how much.
 
 ## What to spend gold on

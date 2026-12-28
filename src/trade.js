@@ -1,6 +1,6 @@
 // The rules of dealing with a port. No DOM or sound here: each function changes the game state
 // and returns how much was actually traded (0 or false when nothing happened).
-import { FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, HULLS, PATRON } from './config.js';
+import { FOOD_CAP, WATER_CAP, WATER_PRICE, RUM_CAP, RUM_PRICE, UPG, UPG_MAT, HULLS, PATRON } from './config.js';
 import { state, upg, player } from './state.js';
 import { recordTrade, recordDelivery, PLAYER_WEIGHT, hasWork, applyTown } from './world/growth.js';
 import { promised, buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed, shipCost, sellsShips } from './economy.js';
@@ -53,6 +53,12 @@ export function buyWater(n) {
   const can = Math.min(n, Math.ceil(WATER_CAP - state.water), Math.floor(state.gold / WATER_PRICE));
   if (can <= 0) return 0;
   state.gold -= can * WATER_PRICE; state.water = Math.min(WATER_CAP, state.water + can);
+  return can;
+}
+export function buyRum(n) {
+  const can = Math.min(n, Math.ceil(RUM_CAP - state.rum), Math.floor(state.gold / RUM_PRICE));
+  if (can <= 0) return 0;
+  state.gold -= can * RUM_PRICE; state.rum = Math.min(RUM_CAP, state.rum + can);
   return can;
 }
 export function buyShot(p, n) {

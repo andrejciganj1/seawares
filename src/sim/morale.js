@@ -21,7 +21,8 @@ export const WAGE = 2, PAY_T = 180;     // gold per sailor, and seconds at sea b
 export const FRESH_T = 150, ROTTEN_T = 360; // seconds at sea until food starts to go stale, and until it is foul
 const SICKENING = 0.3, SICKEN_T = 30;   // how stale food must be to make sailors ill, and how soon foul food does
 const HEAL_T = 45, SHORE_HEAL_T = 6;    // seconds for one sailor to recover
-const FRESH_CREW = { weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0 };
+const RUM_CHEER = 12, RUM_SHARE = 0.25; // what rum aboard adds to morale, and how much of the drinking is rum while there is water
+const FRESH_CREW = { rum: 0, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0 };
 /** What a save keeps about the crew, as it is at the start of a voyage. */
 export const CREW_START = { morale: 60, musician: null, lastMusician: '', foodAge: 0, ...FRESH_CREW };
 const GRIEF = 4;                        // per sailor lost
@@ -44,17 +45,28 @@ export const staleness = () => state.food > 0 ? clamp((state.foodAge - FRESH_T) 
 export const fitHands = s => s === player ? s.crew - state.sick : s.crew;
 export const wageBill = () => player.crew * WAGE;
 
+/** All there is to drink. */
+export const drink = () => state.water + state.rum;
+/** The crew drinks `n`: some of it rum, if there is any, and nothing but rum once the water is gone. */
+export function quench(n) {
+  const had = state.rum, water = Math.min(state.water, state.rum > 0 ? n * (1 - RUM_SHARE) : n);
+  state.water -= water;
+  state.rum = Math.max(0, state.rum - (n - water));
+  if (had > 0 && state.rum === 0) toast('The last of the rum is gone.');
+}
+
 /** What is moving the crew's mood as things stand, as [reason, amount], beside the steady level they start from. */
 export function influences() {
   const sea = state.docked < 0, list = [];
   const add = (why, n) => { n = Math.round(n); if (n) list.push([why, n]); };
   if (state.musician) add('music', LIFT);
+  if (state.rum > 0) add('rum', RUM_CHEER);
   add('too much fighting', -Math.max(0, state.weary - WEARY_FROM) * 0.4);
   if (state.owed) add('unpaid wages', -Math.min(40, 15 * state.owed / wageBill()));
   add('sickness', -Math.min(30, 60 * state.sick / player.crew));
   add('stale food', -15 * staleness());
-  if (sea && (state.food <= 0 || state.water <= 0)) add(state.food <= 0 ? 'hunger' : 'thirst', -45);
-  else if (sea && (state.food < FOOD_CAP * 0.15 || state.water < WATER_CAP * 0.15)) add('short rations', -20);
+  if (sea && (state.food <= 0 || drink() <= 0)) add(state.food <= 0 ? 'hunger' : 'thirst', -45);
+  else if (sea && (state.food < FOOD_CAP * 0.15 || drink() < WATER_CAP * 0.15)) add('short rations', -20);
   if (sea && state.playerStorm > 0.65) add('heavy storm', -15);
   return list;
 }

@@ -1,4 +1,4 @@
-import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
+import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, RUM_CAP, RUM_PRICE, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
@@ -8,12 +8,12 @@ import { drawHarbour } from '../render/harbour.js';
 import { view3d } from '../render/view3d.js';
 import { audio } from '../audio.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
-import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST, WAGE, PAY_T, fitHands, staleness, influences, restingMorale, payOwed } from '../sim/morale.js';
+import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST, WAGE, PAY_T, fitHands, staleness, influences, restingMorale, payOwed, drink } from '../sim/morale.js';
 import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
 import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
-import { buyGoods, sellGoods, hireCrew, buyFood, replaceFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
+import { buyGoods, sellGoods, hireCrew, buyFood, replaceFood, buyWater, buyRum, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
 import { toast } from './toast.js';
 
 const panel = $('panel');
@@ -192,10 +192,12 @@ export function renderPortPanel() {
     if (state.marketSel === 'prov') {
       drawer = `<h3>Provisions Stand</h3>
         <div class="trade-row">
-          <div class="sub" style="margin:0" data-k="provInfo"></div>
+          <div><div class="sub" style="margin:0" data-k="provInfo"></div>
+            <div class="sub" style="margin:2px 0 0">Rum (${RUM_PRICE}g) makes the water last longer and keeps the crew cheerful as long as there is some aboard.</div></div>
           <div>
             <button data-act="prov" data-p="food" data-n="10" data-k="food10"></button>
             <button data-act="prov" data-p="water" data-n="10">+10 Water (${10 * WATER_PRICE}g)</button>
+            <button data-act="rum" data-n="10">+10 Rum (${10 * RUM_PRICE}g)</button>
             <button data-act="freshFood" data-k="freshFood" hidden></button>
             <button data-act="prov" data-p="all" data-n="999" data-k="resupply"></button>
           </div>
@@ -314,6 +316,7 @@ export function renderPortPanel() {
         <span>Shot: <b data-k="ammo"></b></span>
         <span>Food: <b data-k="food"></b></span>
         <span>Water: <b data-k="water"></b></span>
+        <span>Rum: <b data-k="rum"></b></span>
       </div>
       <div class="p-actions">
         ${backBtn}
@@ -374,8 +377,9 @@ export function refreshPanel() {
   }
   if (cells.water) {
     cells.water.textContent = `${Math.floor(state.water)} / ${WATER_CAP}`;
-    cells.water.className = state.water < WATER_CAP * 0.2 ? 'warn' : '';
+    cells.water.className = drink() < WATER_CAP * 0.2 ? 'warn' : '';
   }
+  if (cells.rum) cells.rum.textContent = `${Math.ceil(state.rum)} / ${RUM_CAP}`;
   if (state.portTab === 'market') {
     if (state.marketSel === 'prov') {
       const fp = foodPrice(p), fNeed = Math.ceil(FOOD_CAP - state.food), wNeed = Math.ceil(WATER_CAP - state.water);
@@ -388,7 +392,7 @@ export function refreshPanel() {
       cells.freshFood.textContent = `Throw out stale food, fill with fresh (${FOOD_CAP * fp}g)`;
       if (staleness() > 0) cells.provInfo.textContent += ' · Your food is going stale';
       cells.food10.textContent = `+10 Food (${10 * fp}g)`;
-      cells.resupply.textContent = allCost > 0 ? `Fill both (${allCost}g)` : 'Provisions full';
+      cells.resupply.textContent = allCost > 0 ? `Fill food and water (${allCost}g)` : 'Provisions full';
     } else if (cells.standInfo) {
       const i = state.marketSel;
       cells.standInfo.textContent = p.pirate
@@ -501,6 +505,8 @@ panel.addEventListener('click', e => {
     return renderPortPanel();
   } else if (act === 'hire') {
     if (hireCrew(p, n) > 0) audio.coin(false);
+  } else if (act === 'rum') {
+    if (buyRum(n) > 0) audio.coin(false);
   } else if (act === 'payOwed') {
     if (payOwed() > 0) { audio.coin(false); toast(state.owed ? `You still owe the crew ${state.owed} gold.` : 'The crew has been paid in full.'); }
   } else if (act === 'freshFood') {
