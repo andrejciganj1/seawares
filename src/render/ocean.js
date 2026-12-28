@@ -3,6 +3,7 @@ import { state, player } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { zoom, ctx, W, H } from './canvas.js';
 import { DEEP, mix } from './style.js';
+import { tendDrift } from './drift.js';
 
 // The open sea is one seamless painting: a wash laid twice each way, under a broad swell that hides the repeat. It is laid down
 // once at the start, because blending layers over the whole screen in every frame is slow. Crests are drawn one by one.
@@ -37,7 +38,7 @@ const swell = paintTile((u, v) => {
   const n = wrapNoise(u + (wrapNoise(u, v, 3, 71) - 0.5) * 0.2, v, 4, 61) * 0.7 + wrapNoise(u, v, 9, 67) * 0.3 - 0.5;
   return n > 0 ? [128, 196, 190, n * 150] : [12, 54, 84, -n * 190];
 });
-const SEA = 2100, DRIFT = 5; // size in the world, and how fast the wind carries it
+const SEA = 2100; // size in the world
 const sea = document.createElement('canvas');
 sea.width = sea.height = TILE * 2;
 {
@@ -47,7 +48,7 @@ sea.width = sea.height = TILE * 2;
 }
 let paint = null;
 export function drawSea(vx0, vy0, vw, vh) {
-  const k = SEA / TILE / 2, wrap = d => (d * state.time * DRIFT) % SEA, ox = wrap(Math.cos(state.windA)), oy = wrap(Math.sin(state.windA));
+  const k = SEA / TILE / 2, run = tendDrift(), ox = run.x % SEA, oy = run.y % SEA;
   paint ??= ctx.createPattern(sea, 'repeat'); // a pattern leaves no seams between tiles
   ctx.save();
   ctx.translate(ox, oy); ctx.scale(k, k);

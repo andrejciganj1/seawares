@@ -14,6 +14,7 @@ import { drawQuestsAtSea } from '../render/questMarks.js';
 import { drawWeather, drawWind } from '../render/overlay.js';
 import { shapeGeometry } from './geometry.js';
 import { makeWater } from './water.js';
+import { tendDrift } from '../render/drift.js';
 import { Island, groundAt, solid, along } from './land.js';
 import { Puffs, Ribbons, Swarm } from './effects.js';
 
@@ -145,7 +146,7 @@ function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, 
   haze.setRGB(c[0] / 255, c[1] / 255, c[2] / 255); // the sea and sky shaders work in display colours
   scene.fog.color.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); scene.fog.near = near; scene.fog.far = far;
   const u = sea.material.uniforms;
-  u.time.value = state.time; u.storm.value = state.playerStorm; u.wind.value.set(Math.cos(state.windA), Math.sin(state.windA)); u.haze.value.copy(haze); u.near.value = near; u.far.value = far;
+  u.time.value = state.time; u.storm.value = state.playerStorm; const run = tendDrift(); u.drift.value.set(run.x, run.y); u.from.value.set(Math.cos(run.from), Math.sin(run.from)); u.to.value.set(Math.cos(run.to), Math.sin(run.to)); u.blend.value = run.blend; u.haze.value.copy(haze); u.near.value = near; u.far.value = far;
   sea.position.set(x, 0, y);
   dome.visible = level; dome.material.uniforms.time.value = state.time; dome.material.uniforms.gloom.value = night;
   R.setClearColor(scene.fog.color);
