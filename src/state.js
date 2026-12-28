@@ -1,0 +1,49 @@
+import { FOOD_CAP, WATER_CAP } from './config.js';
+
+export const state = {
+  chartDirty: true,
+  lastRevealX: -1e9,
+  lastRevealY: -1e9,
+  windA: 0,
+  time: 0,
+  gold: 250,
+  hold: 30,
+  notoriety: 0,
+  docked: -1,
+  lastPort: 0,
+  deathT: 0,
+  sailLevel: 0,
+  showMap: false,
+  spyglass: false,
+  spyAngle: 0,
+  anchored: false,
+  anchorT: 0,
+  anchorTarget: false,
+  food: FOOD_CAP,
+  water: WATER_CAP,
+  ammo: 20,
+  starveT: 0,
+  lowProvWarnT: 0,
+  ammoWarnT: 0,
+  playerStorm: 0,
+  stormDark: 0,
+  lightningA: 0,
+  squallT: 0,
+  squallWarnT: 0,
+  harbourWarnT: 0,
+  toastT: 0,
+  nearPort: -1,
+  portTab: 'overview',
+  marketSel: 0,
+  tavSel: 'crew',
+  yardSel: 'repair',
+};
+export const ships = [], balls = [], parts = [], crates = [];
+export const upg = { hull: 0, cannons: 0, hold: 0, sails: 0 };
+
+export let player = null;
+export function setPlayer(s) { player = s; }
+
+export const storms = [];
+
+export const keys = {};

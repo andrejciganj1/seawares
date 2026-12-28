@@ -1,0 +1,398 @@
+import { GOODS, G, PORT_TIER, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG } from '../config.js';
+import { $, clamp } from '../util.js';
+import { state, upg, player } from '../state.js';
+import { ports, piratePorts } from '../world/ports.js';
+import { audio } from '../audio.js';
+import { foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed } from '../economy.js';
+import { revealChart } from '../render/chart.js';
+import { autosave, saveGame } from '../save.js';
+import { buyGoods, sellGoods, hireCrew, buyFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade } from '../trade.js';
+import { toast } from './toast.js';
+
+const panel = $('panel');
+let cells = {};
+
+function harbourSceneSVG(p) {
+  const img = p.pirate ? 'assets/cove.jpg' : 'assets/harbour.jpg';
+  const mLbl = p.pirate ? "Smuggler's Fence" : 'Market';
+  const mSub = p.pirate ? 'Fence plunder & provisions' : 'Trade goods & provisions';
+  const tLbl = p.pirate ? 'Cutthroat Tavern' : 'Harbour Tavern';
+  const tSub = p.pirate ? 'Buccaneers, bard & fixer' : 'Sailors, bard & rumours';
+  const yLbl = p.pirate ? 'Careening Yard' : 'Shipyard';
+  const ySub = p.pirate ? 'Repairs, cheap shot & refits' : 'Hull repairs, shot & upgrades';
+  return `<div class="scene-wrap">
+    <img class="scene-img" src="${img}" alt="${p.name}">
+    <div class="scene-vignette"></div>
+    <button type="button" class="hotspot" data-tab="market" style="left:2%;top:14%;width:31%;height:74%">
+      <span class="hs-label">${mLbl}</span><span class="hs-sub">${mSub}</span>
+    </button>
+    <button type="button" class="hotspot" data-tab="tavern" style="left:34.5%;top:12%;width:31%;height:76%">
+      <span class="hs-label">${tLbl}</span><span class="hs-sub">${tSub}</span>
+    </button>
+    <button type="button" class="hotspot" data-tab="shipyard" style="left:67%;top:14%;width:31%;height:74%">
+      <span class="hs-label">${yLbl}</span><span class="hs-sub">${ySub}</span>
+    </button>
+  </div>`;
+}
+
+function marketSceneSVG(p) {
+  let chips = '';
+  for (let i = 0; i < G; i++) {
+    const cls = (state.marketSel === i ? ' active' : '') + (!p.pirate && p.produces.includes(i) ? ' prod' : !p.pirate && p.wants.includes(i) ? ' want' : '');
+    const priceTxt = p.pirate ? `Sell ${sellPrice(p, i)}g` : `${buyPrice(p, i)}g / ${sellPrice(p, i)}g`;
+    const badge = player.cargo[i] > 0 ? `<span class="sc">${player.cargo[i]}</span>` : '';
+    chips += `<button type="button" class="stall-chip${cls}" data-msel="${i}">${badge}<span class="sn">${GOODS[i].n}</span><span class="sp">${priceTxt}</span></button>`;
+  }
+  chips += `<button type="button" class="stall-chip${state.marketSel === 'prov' ? ' active' : ''}" data-msel="prov"><span class="sn">Provisions</span><span class="sp">Food ${foodPrice(p)}g · H2O ${WATER_PRICE}g</span></button>`;
+  return `<div class="scene-wrap">
+    <img class="scene-img" src="assets/market.jpg" alt="Market Square">
+    <div class="scene-vignette"></div>
+    <div class="stall-bar">${chips}</div>
+  </div>`;
+}
+
+function tavernSceneSVG(p) {
+  return `<div class="scene-wrap">
+    <img class="scene-img" src="assets/tavern.jpg" alt="Harbour Tavern">
+    <div class="scene-vignette"></div>
+    <div class="bard-notes"><span>♪</span><span>♫</span></div>
+    <button type="button" class="hotspot${state.tavSel === 'bartender' ? ' active' : ''}" data-tav="bartender" style="left:2%;top:16%;width:30%;height:76%">
+      <span class="hs-label">${p.pirate ? 'Shady Fixer' : 'Bartender'}</span>
+      <span class="hs-sub">${p.pirate ? 'Clear your bounty' : 'Charts & cove rumours'}</span>
+    </button>
+    <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:16%;width:32%;height:76%">
+      <span class="hs-label">${p.pirate ? 'Buccaneers' : 'Sailors'}</span>
+      <span class="hs-sub">Hire crew (${Math.floor(p.crewAvail)} available)</span>
+    </button>
+    <button type="button" class="hotspot${state.tavSel === 'bard' ? ' active' : ''}" data-tav="bard" style="left:68%;top:16%;width:30%;height:76%">
+      <span class="hs-label">Tavern Bard ♪</span>
+      <span class="hs-sub">Click to switch sea shanty</span>
+    </button>
+  </div>`;
+}
+
+function shipyardSceneSVG(p) {
+  const hullPct = Math.round(clamp(player.hp / player.maxHp, 0, 1) * 100);
+  return `<div class="scene-wrap">
+    <img class="scene-img" src="assets/shipyard.jpg" alt="Shipyard & Drydock">
+    <div class="scene-vignette"></div>
+    <button type="button" class="hotspot${state.yardSel === 'ammo' ? ' active' : ''}" data-yard="ammo" style="left:2%;top:16%;width:30%;height:76%">
+      <span class="hs-label">Blacksmith · Shot</span>
+      <span class="hs-sub">Cannonballs (${state.ammo}/${ballCap()})</span>
+    </button>
+    <button type="button" class="hotspot${state.yardSel === 'repair' ? ' active' : ''}" data-yard="repair" style="left:34%;top:14%;width:32%;height:78%">
+      <span class="hs-label">Drydock · Repairs</span>
+      <span class="hs-sub">Hull integrity: ${hullPct}%</span>
+    </button>
+    <button type="button" class="hotspot${state.yardSel === 'upgrades' ? ' active' : ''}" data-yard="upgrades" style="left:68%;top:16%;width:30%;height:76%">
+      <span class="hs-label">Shipwright · Upgrades</span>
+      <span class="hs-sub">${p.upgrades.length} available here</span>
+    </button>
+  </div>`;
+}
+
+export function renderPortPanel() {
+  if (state.docked < 0) return;
+  const p = ports[state.docked], names = a => a.map(g => GOODS[g].n).join(', ');
+  let scene = '', drawer = '';
+
+  if (state.portTab === 'overview') {
+    scene = harbourSceneSVG(p);
+    if (p.pirate) {
+      drawer = `<h3>Welcome to ${p.name}</h3>
+        <div class="sub"><b>Lawless Pirate Cove</b> · No questions asked, even if you're <b>WANTED</b>. Click a building above to visit the <b>Smuggler's Fence</b>, <b>Cutthroat Tavern</b>, or <b>Careening Yard</b>.</div>`;
+    } else {
+      const low = GOODS.map((g, i) => p.stock[i] < 25 ? g.n : '').filter(Boolean);
+      const shortTxt = low.length ? `<div class="sub" style="color:#9c2b1c"><b>Local shortages:</b> ${low.join(', ')} (high prices here!)</div>` : '';
+      drawer = `<h3>Harbour Waterfront</h3>
+        <div class="sub"><b>${p.biome} ${PORT_TIER[p.size].toLowerCase()}</b> · Produces <span class="pill-prod">${names(p.produces)}</span> · Needs <span class="pill-want">${names(p.wants)}</span></div>
+        ${shortTxt}
+        <div class="sub">Click a building above to enter the <b>Market</b>, <b>Tavern</b>, or <b>Shipyard</b>.</div>`;
+    }
+  } else if (state.portTab === 'market') {
+    scene = marketSceneSVG(p);
+    if (state.marketSel === 'prov') {
+      drawer = `<h3>Provisions Stand</h3>
+        <div class="trade-row">
+          <div class="sub" style="margin:0" data-k="provInfo"></div>
+          <div>
+            <button data-act="prov" data-p="food" data-n="10" data-k="food10"></button>
+            <button data-act="prov" data-p="water" data-n="10">+10 Water (${10 * WATER_PRICE}g)</button>
+            <button data-act="prov" data-p="all" data-n="999" data-k="resupply"></button>
+          </div>
+        </div>`;
+    } else {
+      const g = GOODS[state.marketSel];
+      const tag = p.pirate ? 'Fence buys stolen cargo' : p.produces.includes(state.marketSel) ? '<span class="pill-prod">Produced here (cheap)</span>' : p.wants.includes(state.marketSel) ? '<span class="pill-want">High demand here!</span>' : 'Standard market good';
+      const buyBtns = p.pirate ? '' : `<button data-act="buy" data-g="${state.marketSel}" data-n="1">Buy 1</button><button data-act="buy" data-g="${state.marketSel}" data-n="10">Buy 10</button><button data-act="buy" data-g="${state.marketSel}" data-n="999">Buy Max</button> &nbsp;`;
+      drawer = `<h3>${g.n} Stand · ${tag}</h3>
+        <div class="trade-row">
+          <div class="sub" style="margin:0" data-k="standInfo"></div>
+          <div>
+            ${buyBtns}<button data-act="sell" data-g="${state.marketSel}" data-n="1">Sell 1</button><button data-act="sell" data-g="${state.marketSel}" data-n="10">Sell 10</button><button data-act="sell" data-g="${state.marketSel}" data-n="999">Sell All</button>
+          </div>
+        </div>`;
+    }
+  } else if (state.portTab === 'tavern') {
+    scene = tavernSceneSVG(p);
+    if (state.tavSel === 'bartender') {
+      drawer = p.pirate ? `<h3>Shady Fixer</h3>
+        <div class="trade-row">
+          <div class="sub" style="margin:0" data-k="bribeInfo"></div>
+          <div><button data-act="bribe" data-k="bribe"></button></div>
+        </div>` : `<h3>The Bartender · Charts &amp; Rumours</h3>
+        <div class="trade-row">
+          <div class="sub" style="margin:0">Buy local sea charts for lawful waters, or slip the bartender coin for whispers of a hidden Pirate Cove.</div>
+          <div>
+            <button data-act="chart" data-k="chart"></button>
+            <button data-act="rumour" data-k="rumour"></button>
+          </div>
+        </div>`;
+    } else if (state.tavSel === 'bard') {
+      drawer = `<h3>The Tavern Bard</h3>
+        <div class="trade-row">
+          <div class="sub" style="margin:0">Playing a lively sea shanty by the hearth. Click the bard or button to switch tunes.</div>
+          <div><button data-act="nextTune">Play another tune ♪</button></div>
+        </div>`;
+    } else {
+      drawer = `<h3>${p.pirate ? 'Drinking Buccaneers' : 'Sailors at the Table'}</h3>
+        <div class="trade-row">
+          <div>
+            <div class="sub" style="margin:0" data-k="crewInfo"></div>
+            <div class="sub" style="margin:2px 0 0" data-k="crewStatus"></div>
+          </div>
+          <div>
+            <button data-act="hire" data-n="1" data-k="hire1"></button>
+            <button data-act="hire" data-n="5">Hire 5</button>
+            <button data-act="hire" data-n="99">Fill crew</button>
+          </div>
+        </div>`;
+    }
+  } else if (state.portTab === 'shipyard') {
+    scene = shipyardSceneSVG(p);
+    if (state.yardSel === 'repair') {
+      drawer = `<h3>Drydock · Hull Integrity (<span data-k="hullTxt"></span>)</h3>
+        <div class="hull-bar"><div class="hull-fill" data-k="hullBar"></div></div>
+        <div class="trade-row">
+          <div class="sub" style="margin:0" data-k="repInfo"></div>
+          <div><button data-act="repair" data-k="repair"></button></div>
+        </div>`;
+    } else if (state.yardSel === 'ammo') {
+      drawer = `<h3>Blacksmith Forge · Munitions Locker</h3>
+        <div class="trade-row">
+          <div class="sub" style="margin:0" data-k="ammoInfo"></div>
+          <div>
+            <button data-act="ammo" data-n="10" data-k="ammo10"></button>
+            <button data-act="ammo" data-n="999" data-k="ammoFill"></button>
+          </div>
+        </div>`;
+    } else {
+      let upgCards = '';
+      for (const k of p.upgrades) {
+        upgCards += `<div class="card">
+          <h4>${UPG[k].label}</h4>
+          <div class="sub" style="margin-bottom:2px">Uses ${GOODS[UPG_MAT[k]].n}</div>
+          <div class="pips" data-k="pip_${k}"></div>
+          <button data-act="upg" data-u="${k}" data-k="u_${k}"></button>
+        </div>`;
+      }
+      drawer = `<h3>Shipwright's Workshop · Available Upgrades</h3>` + (p.upgrades.length
+        ? `<div class="cards">${upgCards}</div>`
+        : `<div class="sub">This small ${PORT_TIER[p.size].toLowerCase()} only handles repairs and cannonballs — visit a larger port for ship upgrades.</div>`);
+    }
+  }
+
+  const backBtn = state.portTab !== 'overview' ? `<button class="back-btn" data-tab="overview">← Harbour</button>` : '';
+  // Re-rendering replaces the buttons, so remember which one had keyboard focus
+  const hadFocus = panel.contains(document.activeElement);
+  const focusSel = hadFocus && Object.entries(document.activeElement.dataset)
+    .filter(([a]) => a !== 'k').map(([a, v]) => `[data-${a}="${v}"]`).join('');
+  panel.innerHTML = `
+    <div class="p-head">
+      <div class="p-title">
+        <h2>${p.name}</h2>
+        <span class="tier" style="${p.pirate ? 'background:rgba(180,40,30,0.35);border-color:#c94a3a;color:#ffd0c8' : ''}">${p.pirate ? 'Pirate Cove' : PORT_TIER[p.size]}</span>
+      </div>
+      <div class="p-bar">
+        <span>Gold: <b data-k="gold"></b></span>
+        <span>Hold: <b data-k="hold"></b></span>
+        <span>Hull: <b data-k="hull"></b></span>
+        <span>Crew: <b data-k="crew"></b></span>
+        <span>Shot: <b data-k="ammo"></b></span>
+        <span>Food: <b data-k="food"></b></span>
+        <span>Water: <b data-k="water"></b></span>
+      </div>
+      <div class="p-actions">
+        ${backBtn}
+        <button class="back-btn" data-act="save">Save</button>
+        <button class="close" data-act="close">Set sail (F)</button>
+      </div>
+    </div>
+    <div class="p-body">
+      <div class="p-stage">${scene}</div>
+      <div class="p-drawer">${drawer}</div>
+    </div>`;
+  cells = {};
+  panel.querySelectorAll('[data-k]').forEach(el => { cells[el.dataset.k] = el; });
+  refreshPanel();
+  if (hadFocus) ((focusSel && panel.querySelector(focusSel)) || panel.querySelector('.scene-wrap .active') || panel.querySelector('.scene-wrap button')).focus();
+}
+
+export function openPanel(pi) {
+  state.docked = pi; state.lastPort = pi; player.v = 0; state.sailLevel = 0; state.spyglass = false; state.showMap = false;
+  state.portTab = 'overview'; state.marketSel = 0; state.tavSel = 'crew'; state.yardSel = 'repair';
+  ports[pi].visited = true; ports[pi].charted = true; state.chartDirty = true;
+  audio.dock();
+  panel.style.display = 'flex';
+  renderPortPanel();
+  autosave();
+}
+
+export function refreshPanel() {
+  if (state.docked < 0) return;
+  const p = ports[state.docked];
+  if (cells.gold) cells.gold.textContent = state.gold;
+  if (cells.hold) cells.hold.textContent = `${cargoUsed()} / ${state.hold}`;
+  if (cells.hull) cells.hull.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+  if (cells.crew) {
+    cells.crew.textContent = `${player.crew} / ${player.maxCrew}`;
+    cells.crew.className = player.crew < player.maxCrew * 0.5 ? 'warn' : '';
+  }
+  if (cells.ammo) {
+    cells.ammo.textContent = `${state.ammo} / ${ballCap()}`;
+    cells.ammo.className = state.ammo <= 6 ? 'warn' : '';
+  }
+  if (cells.food) {
+    cells.food.textContent = `${Math.floor(state.food)} / ${FOOD_CAP}`;
+    cells.food.className = state.food < FOOD_CAP * 0.2 ? 'warn' : '';
+  }
+  if (cells.water) {
+    cells.water.textContent = `${Math.floor(state.water)} / ${WATER_CAP}`;
+    cells.water.className = state.water < WATER_CAP * 0.2 ? 'warn' : '';
+  }
+  if (state.portTab === 'market') {
+    if (state.marketSel === 'prov') {
+      const fp = foodPrice(p), fNeed = Math.ceil(FOOD_CAP - state.food), wNeed = Math.ceil(WATER_CAP - state.water);
+      const allCost = fNeed * fp + wNeed * WATER_PRICE;
+      cells.provInfo.textContent = p.pirate
+        ? `Smuggled provisions: Food ${Math.floor(state.food)}/${FOOD_CAP} (${fp}g) · Water ${Math.floor(state.water)}/${WATER_CAP} (${WATER_PRICE}g)`
+        : `Uses Grain & Salt: Food ${Math.floor(state.food)}/${FOOD_CAP} (${fp}g) · Water ${Math.floor(state.water)}/${WATER_CAP} (${WATER_PRICE}g)`;
+      cells.food10.textContent = `+10 Food (${10 * fp}g)`;
+      cells.resupply.textContent = allCost > 0 ? `Fill both (${allCost}g)` : 'Provisions full';
+    } else if (cells.standInfo) {
+      const i = state.marketSel;
+      cells.standInfo.textContent = p.pirate
+        ? `Fence pays ${sellPrice(p, i)}g each · In your hold: ${player.cargo[i]}`
+        : `Port stock: ${Math.floor(p.stock[i])} · Buy: ${buyPrice(p, i)}g · Sell: ${sellPrice(p, i)}g · In your hold: ${player.cargo[i]}`;
+    }
+  } else if (state.portTab === 'tavern') {
+    if (state.tavSel === 'crew' && cells.crewInfo) {
+      const avail = Math.floor(p.crewAvail);
+      cells.crewInfo.textContent = `${p.pirate ? 'Cutthroats' : 'Sailors'} looking for work: ${avail} · ${p.crewCost} gold each`;
+      cells.crewStatus.textContent = player.crew < player.maxCrew * 0.5
+        ? 'Your ship is short-handed! Sails, anchor, and cannons are slowed.'
+        : `Current crew: ${player.crew} / ${player.maxCrew} (full efficiency)`;
+      cells.hire1.textContent = `Hire 1 (${p.crewCost}g)`;
+    } else if (state.tavSel === 'bartender') {
+      if (p.pirate && cells.bribe) {
+        const bCost = Math.ceil(state.notoriety * 3);
+        cells.bribeInfo.textContent = state.notoriety > 0 ? `Current notoriety: ${Math.round(state.notoriety)}. Pay off officials to clear your name.` : 'Your record is clean with the Wardens.';
+        cells.bribe.textContent = state.notoriety > 0 ? `Clear bounty (${bCost} gold)` : 'No bounty';
+      } else if (cells.chart) {
+        cells.chart.textContent = p.chartBought ? 'Local sea chart: owned' : 'Buy local sea chart (60 gold)';
+        const hidden = piratePorts.filter(i => !ports[i].charted);
+        cells.rumour.textContent = hidden.length ? 'Pirate Cove rumour (40 gold)' : 'All coves charted';
+      }
+    }
+  } else if (state.portTab === 'shipyard') {
+    if (state.yardSel === 'repair' && cells.repair) {
+      const dmg = Math.ceil(player.maxHp - player.hp), rRate = repairRate(p);
+      cells.hullTxt.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+      cells.hullBar.style.width = `${clamp((player.hp / player.maxHp) * 100, 0, 100)}%`;
+      cells.repInfo.textContent = p.pirate ? 'Careening beach patch-up (cheap timber)' : `Uses Timber (${Math.floor(p.stock[1])} in port)`;
+      cells.repair.textContent = dmg > 0 ? `Repair hull (${Math.ceil(dmg * rRate)} gold)` : 'Hull is sound';
+    } else if (state.yardSel === 'ammo' && cells.ammoInfo) {
+      const cap = ballCap(), need = cap - state.ammo, sp = shotPrice(p);
+      cells.ammoInfo.textContent = p.pirate ? `Smuggled iron shot · ${sp}g per ball` : `Uses Iron (${Math.floor(p.stock[4])} in port) · ${sp}g per ball`;
+      cells.ammo10.textContent = `+10 Shot (${10 * sp}g)`;
+      cells.ammoFill.textContent = need > 0 ? `Fill shot (${need * sp}g)` : 'Locker full';
+    } else if (state.yardSel === 'upgrades') {
+      for (const k of p.upgrades) {
+        if (cells['pip_' + k]) cells['pip_' + k].textContent = '●'.repeat(upg[k]) + '○'.repeat(UPG[k].max - upg[k]);
+        if (cells['u_' + k]) cells['u_' + k].textContent = upg[k] >= UPG[k].max ? 'Maxed out' : `Upgrade (${upgCost(p, k)} gold)`;
+      }
+    }
+  }
+}
+
+export function closePanel() { state.docked = -1; panel.style.display = 'none'; audio.stopTavernMusic(); autosave(); }
+panel.addEventListener('click', e => {
+  if (state.docked < 0) return;
+  const tabEl = e.target.closest('[data-tab]');
+  if (tabEl) {
+    state.portTab = tabEl.dataset.tab;
+    if (state.portTab === 'tavern') audio.startTavernMusic(false);
+    else audio.stopTavernMusic();
+    renderPortPanel();
+    return;
+  }
+  const mEl = e.target.closest('[data-msel]');
+  if (mEl) { state.marketSel = mEl.dataset.msel === 'prov' ? 'prov' : +mEl.dataset.msel; renderPortPanel(); return; }
+  const tEl = e.target.closest('[data-tav]');
+  if (tEl) {
+    state.tavSel = tEl.dataset.tav;
+    if (state.tavSel === 'bard') audio.startTavernMusic(true);
+    renderPortPanel();
+    return;
+  }
+  const yEl = e.target.closest('[data-yard]');
+  if (yEl) { state.yardSel = yEl.dataset.yard; renderPortPanel(); return; }
+  const b = e.target.closest('button');
+  if (!b) return;
+  const p = ports[state.docked], act = b.dataset.act;
+  if (act === 'close') return closePanel();
+  if (act === 'nextTune') { audio.startTavernMusic(true); return; }
+  const n = +b.dataset.n;
+  if (act === 'save') { saveGame(); return; }
+  if (act === 'buy' || act === 'sell') {
+    const moved = (act === 'buy' ? buyGoods : sellGoods)(p, +b.dataset.g, n);
+    if (moved > 0) { audio.coin(act === 'sell'); renderPortPanel(); return; }
+  } else if (act === 'hire') {
+    if (hireCrew(p, n) > 0) audio.coin(false);
+  } else if (act === 'prov') {
+    const kind = b.dataset.p;
+    let bought = 0;
+    if (kind !== 'water') bought += buyFood(p, n);
+    if (kind !== 'food') bought += buyWater(n);
+    if (bought > 0) audio.coin(false);
+  } else if (act === 'ammo') {
+    if (buyShot(p, n) > 0) audio.coin(false);
+  } else if (act === 'repair') {
+    if (repairHull(p) > 0) { audio.upgrade(false); renderPortPanel(); return; }
+  } else if (act === 'chart') {
+    if (!p.chartBought && state.gold >= 60) {
+      state.gold -= 60;
+      p.chartBought = true;
+      revealChart(p.x, p.y, 3800, false);
+      audio.chart();
+      toast(`Purchased local sea chart for ${p.name}'s waters.`);
+    }
+  } else if (act === 'rumour') {
+    const hidden = piratePorts.filter(i => !ports[i].charted);
+    if (hidden.length && state.gold >= 40) {
+      state.gold -= 40;
+      const cp = ports[hidden[0]];
+      revealChart(cp.x, cp.y, 1100, true);
+      audio.chart();
+      toast(`Marked hidden cove ${cp.name} on your sea chart!`);
+    }
+  } else if (act === 'bribe') {
+    if (payBribe()) {
+      audio.coin(false);
+      toast('Bounty cleared! Lawful ports will welcome you again.');
+    }
+  } else if (act === 'upg') {
+    if (buyUpgrade(p, b.dataset.u)) audio.upgrade(true);
+  }
+  refreshPanel();
+});

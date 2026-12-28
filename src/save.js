@@ -1,0 +1,107 @@
+import { state, ships, storms, crates, balls, parts, upg, player } from './state.js';
+import { ports } from './world/ports.js';
+import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
+import { reveals, restoreReveals } from './render/chart.js';
+import { toast } from './ui/toast.js';
+import { $ } from './util.js';
+
+// Everything else in `state` is UI or per-frame data that rebuilds itself.
+const STATE_KEYS = ['windA', 'time', 'gold', 'hold', 'notoriety', 'docked', 'lastPort', 'deathT', 'sailLevel',
+  'anchored', 'anchorT', 'anchorTarget', 'food', 'water', 'ammo', 'starveT', 'squallT'];
+// The rest of each port is regenerated from the seed.
+const PORT_KEYS = ['stock', 'crewAvail', 'charted', 'visited', 'chartBought'];
+const AUTOSAVE_MS = 30000;
+
+const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
+const round = (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v;
+
+/** Snapshot the voyage as plain JSON-safe data. Cannonballs and particles in flight are dropped. */
+export function serialize() {
+  const idx = new Map(ships.map((s, i) => [s, i]));
+  const ref = s => idx.get(s) ?? -1; // ships point at each other, so store indices
+  return JSON.parse(JSON.stringify({
+    v: SAVE_VERSION, seed: SEED,
+    state: pick(state, STATE_KEYS), upg,
+    ports: ports.map(p => pick(p, PORT_KEYS)),
+    ships: ships.map(s => ({ ...s, wake: undefined, target: ref(s.target), enemy: ref(s.enemy) })),
+    storms, crates, reveals,
+  }, round));
+}
+
+function isValid(d) {
+  try {
+    return d.v === SAVE_VERSION && d.seed === SEED
+      && STATE_KEYS.every(k => typeof d.state[k] === typeof state[k])
+      && d.ports.length === ports.length && d.state.docked < ports.length
+      && d.ports.every((p, i) => p.stock.length === ports[i].stock.length && p.stock.every(Number.isFinite))
+      && d.ships.length === ships.length
+      && d.ships.every((s, i) => s.kind === ships[i].kind && [s.x, s.y, s.a, s.v, s.hp].every(Number.isFinite))
+      && d.storms.length === storms.length && Array.isArray(d.crates) && Array.isArray(d.reveals)
+      && Object.keys(upg).every(k => Number.isFinite(d.upg[k]));
+  } catch { return false; }
+}
+
+/** Apply a snapshot over a freshly generated world. Returns false, changing nothing, if it does not fit. */
+export function restore(d) {
+  if (!isValid(d)) return false;
+  d = structuredClone(d);
+  Object.assign(state, pick(d.state, STATE_KEYS));
+  for (const k in upg) upg[k] = d.upg[k];
+  d.ports.forEach((p, i) => Object.assign(ports[i], pick(p, PORT_KEYS)));
+  d.ships.forEach((s, i) => Object.assign(ships[i], s, { wake: [], target: ships[s.target] ?? null, enemy: ships[s.enemy] ?? null }));
+  d.storms.forEach((s, i) => Object.assign(storms[i], s));
+  crates.splice(0, crates.length, ...d.crates);
+  balls.length = parts.length = 0;
+  restoreReveals(d.reveals);
+  return true;
+}
+
+let leaving = false; // set once we navigate away on purpose, so the exit autosave cannot undo it
+
+function write(key) {
+  try {
+    localStorage.setItem(key, JSON.stringify(serialize()));
+    return true;
+  } catch { return false; } // storage full or blocked
+}
+export function autosave() {
+  if (leaving) return;
+  if (write(autoKey(SEED))) try { localStorage.setItem(LAST_KEY, SEED); } catch {}
+}
+export function saveGame() {
+  if (player.dead) return toast('Too late to save: your ship is lost.');
+  toast(write(MANUAL_KEY) ? 'Voyage saved.' : 'Could not save: browser storage is full or blocked.');
+}
+function loadGame() {
+  const d = readSave(MANUAL_KEY);
+  if (!d) return toast('No saved voyage to load.');
+  try { sessionStorage.setItem(BOOT_KEY, 'manual'); } catch { return toast('Could not load: browser storage is blocked.'); }
+  leaving = true;
+  location.assign(`?seed=${d.seed}`);
+}
+function newVoyage() {
+  leaving = true;
+  try { localStorage.removeItem(autoKey(SEED)); } catch {}
+  location.assign(`?seed=${1 + Math.floor(Math.random() * 1e9)}`);
+}
+
+// Actions that discard progress need a second click within three seconds
+function confirmClick(btn, question, action) {
+  const label = btn.textContent;
+  let timer = 0;
+  btn.addEventListener('click', () => {
+    btn.blur(); // keep Space for the cannons
+    if (timer) { clearTimeout(timer); timer = 0; btn.textContent = label; action(); return; }
+    btn.textContent = question;
+    timer = setTimeout(() => { timer = 0; btn.textContent = label; }, 3000);
+  });
+}
+
+export function initSaves() {
+  $('save').addEventListener('click', () => { $('save').blur(); saveGame(); });
+  confirmClick($('load'), 'Load last save?', loadGame);
+  confirmClick($('new'), 'Abandon voyage?', newVoyage);
+  setInterval(() => { if (document.visibilityState === 'visible') autosave(); }, AUTOSAVE_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave(); });
+  addEventListener('pagehide', autosave);
+}
