@@ -12,6 +12,7 @@ import { afloat } from '../sim/fishing.js';
 import { drawShip, drawFisher } from './ships.js';
 import { cloudSpr, stormSpr, puffSpr, flashSpr } from './sprites.js';
 import { drawTownGround, drawTown, drawTownName } from './towns.js';
+import { drawQuestsAtSea } from './questMarks.js';
 import { drawSpyglass } from './spyglass.js';
 
 let table = null;
@@ -137,6 +138,7 @@ export function render() {
   for (const b of boats) if (vis(b, 40) && afloat(b)) drawFisher(b);
   for (const s of ships) if (!s.dead && vis(s, 80)) drawShip(s);
   for (let i = 0; i < NP; i++) if (vis(ports[i], 420)) drawTownName(ports[i], i);
+  drawQuestsAtSea(vis);
 
   ctx.fillStyle = '#16181c';
   for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, TAU); ctx.fill(); }

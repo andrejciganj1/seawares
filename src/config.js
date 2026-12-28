@@ -40,6 +40,7 @@ export const KIND = {
   raider: { hp: 70, cannons: 4, speed: 66, len: 14, crew: 14, hull: '#2a2222', sail: '#b3261e' },
   warden: { hp: 140, cannons: 8, speed: 70, len: 17, crew: 24, hull: '#34455e', sail: '#5aa0e6' },
 };
+export const CONTRABAND = 8; // hold space taken by one lot of smuggled goods
 export const FOOD_CAP = 50, WATER_CAP = 50, FOOD_PRICE = 2, WATER_PRICE = 1, BALL_PRICE = 2;
 export const UPG = {
   hull: { label: 'Reinforce hull (+40)', cost: 150, max: 2 },

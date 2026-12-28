@@ -3,6 +3,7 @@ import { angDiff } from '../util.js';
 import { h2 } from '../random.js';
 import { ships, state, player } from '../state.js';
 import { ctx, W, H } from './canvas.js';
+import { drawQuestsOnTape } from './questMarks.js';
 import { drawVista, asSeen } from './vista.js';
 
 export function spyRanges() {
@@ -99,6 +100,7 @@ export function drawSpyglass() {
   vig.addColorStop(1, 'rgba(0,0,0,0.52)');
   ctx.fillStyle = vig;
   ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+  drawQuestsOnTape(cx, tapeY - 20, R, FOV);
   ctx.restore();
 
   // Brass spyglass bezel

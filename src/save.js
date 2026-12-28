@@ -4,6 +4,7 @@ import { ports } from './world/ports.js';
 import { applyTown } from './world/growth.js';
 import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
 import { reveals, restoreReveals } from './render/chart.js';
+import { validQuest } from './sim/quests.js';
 import { toast } from './ui/toast.js';
 import { $ } from './util.js';
 
@@ -11,7 +12,7 @@ import { $ } from './util.js';
 const STATE_KEYS = ['windA', 'time', 'gold', 'hold', 'notoriety', 'docked', 'lastPort', 'deathT', 'sailLevel',
   'anchored', 'anchorT', 'anchorTarget', 'food', 'water', 'ammo', 'starveT', 'squallT'];
 // The rest of each port is regenerated from the seed.
-const PORT_KEYS = ['town', 'stock', 'crewAvail', 'charted', 'visited', 'chartBought'];
+const PORT_KEYS = ['town', 'stock', 'crewAvail', 'charted', 'visited', 'chartBought', 'offers', 'offersAt'];
 const TOWN_KEYS = ['dev', 'peak', 'trade', 'raid', 'stage'];
 const AUTOSAVE_MS = 30000;
 
@@ -27,7 +28,7 @@ export function serialize() {
     state: pick(state, STATE_KEYS), upg,
     ports: ports.map(p => pick(p, PORT_KEYS)),
     ships: ships.map(s => ({ ...s, wake: undefined, target: ref(s.target), enemy: ref(s.enemy) })),
-    storms, crates, reveals,
+    storms, crates, reveals, quests: state.quests,
   }, round));
 }
 
@@ -41,6 +42,7 @@ function isValid(d) {
       && d.ships.length === ships.length
       && d.ships.every((s, i) => s.kind === ships[i].kind && [s.x, s.y, s.a, s.v, s.hp].every(Number.isFinite))
       && d.storms.length === storms.length && Array.isArray(d.crates) && Array.isArray(d.reveals)
+      && [d.quests, ...d.ports.map(p => p.offers)].every(list => !list || list.every(validQuest)) // older saves have none
       && Object.keys(upg).every(k => Number.isFinite(d.upg[k]));
   } catch { return false; }
 }
@@ -50,13 +52,14 @@ export function restore(d) {
   if (!isValid(d)) return false;
   d = structuredClone(d);
   Object.assign(state, pick(d.state, STATE_KEYS));
+  state.quests = d.quests ?? [];
   for (const k in upg) upg[k] = d.upg[k];
   d.ports.forEach((p, i) => {
     p.town = { ...ports[i].town, ...p.town }; // older saves lack some or all of it
-    Object.assign(ports[i], pick(p, PORT_KEYS));
+    Object.assign(ports[i], pick({ offers: null, offersAt: 0, ...p }, PORT_KEYS));
     if (!ports[i].pirate) applyTown(ports[i]);
   });
-  d.ships.forEach((s, i) => Object.assign(ships[i], s, { wake: [], target: ships[s.target] ?? null, enemy: ships[s.enemy] ?? null }));
+  d.ships.forEach((s, i) => Object.assign(ships[i], { captain: null, lair: null }, s, { wake: [], target: ships[s.target] ?? null, enemy: ships[s.enemy] ?? null }));
   d.storms.forEach((s, i) => Object.assign(storms[i], s));
   crates.splice(0, crates.length, ...d.crates);
   balls.length = parts.length = 0;

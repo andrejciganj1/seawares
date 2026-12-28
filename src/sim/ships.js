@@ -45,7 +45,7 @@ function mkShip(kind, initial = false) {
 export function resetShip(s, initial = false) {
   const k = KIND[s.kind];
   Object.assign(s, { hp: k.hp, maxHp: k.hp, cannons: k.cannons, speed: k.speed, crew: k.crew, maxCrew: k.crew, rl: 0, rr: 0, v: 0, dead: false, respawn: 0, bumpT: 0,
-    path: null, pi: 0, state: 'roam', timer: 0, target: null, enemy: null, enemyT: 0, scanT: Math.random() * 0.5, stuckT: 0, chaseT: 0 });
+    path: null, pi: 0, state: 'roam', timer: 0, target: null, enemy: null, enemyT: 0, scanT: Math.random() * 0.5, stuckT: 0, chaseT: 0, captain: null, lair: null });
   s.cargo.fill(0); s.wake.length = 0; s.a = Math.random() * TAU;
   if (s.kind === 'player') {
     s.maxHp = 100 + upg.hull * 40; s.hp = s.maxHp; s.cannons = 4 + upg.cannons * 2; s.speed = KIND.player.speed * (1 + upg.sails * 0.08);
@@ -91,7 +91,10 @@ export function resetShip(s, initial = false) {
 }
 export function newRoam(s) {
   let tx, ty;
-  if (s.kind === 'warden') {
+  if (s.lair) { // a named captain keeps to the same waters, so they can be found
+    tx = s.lair.x; ty = s.lair.y;
+    for (let i = 0; i < 50; i++) { const x = s.lair.x + (Math.random() - 0.5) * 1800, y = s.lair.y + (Math.random() - 0.5) * 1800; if (pointFree(x, y)) { tx = x; ty = y; break; } }
+  } else if (s.kind === 'warden') {
     const p = ports[lawfulPorts[Math.floor(Math.random() * lawfulPorts.length)]]; tx = p.dx; ty = p.dy;
   } else if (s.kind === 'raider' && piratePorts.length && (s.hp < s.maxHp * 0.65 || Math.random() < 0.3)) {
     const p = ports[piratePorts[Math.floor(Math.random() * piratePorts.length)]]; tx = p.dx; ty = p.dy;

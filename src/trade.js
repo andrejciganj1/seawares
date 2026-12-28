@@ -3,12 +3,13 @@
 import { FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT, KIND } from './config.js';
 import { state, upg, player } from './state.js';
 import { recordTrade, recordDelivery, PLAYER_WEIGHT } from './world/growth.js';
-import { buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed } from './economy.js';
+import { promised, buyPrice, sellPrice, foodPrice, shotPrice, repairRate, upgCost, ballCap, cargoUsed } from './economy.js';
 
 const useStock = (p, g, amount) => { p.stock[g] = Math.max(0, p.stock[g] - amount); };
 
 export function buyGoods(p, g, n) {
   let moved = 0;
+  if (promised(g)) return 0; // relief has to come from somewhere else
   while (n-- > 0) {
     const c = buyPrice(p, g); // rises as the port sells out
     if (state.gold < c || p.stock[g] < 1 || cargoUsed() >= state.hold) break;

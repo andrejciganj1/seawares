@@ -36,8 +36,9 @@ export const state = {
   nearPort: -1,
   portTab: 'overview',
   marketSel: 0,
-  tavSel: 'crew',
+  tavSel: 'quests',
   yardSel: 'repair',
+  quests: [], // taken on and not yet finished, see sim/quests.js
 };
 export const ships = [], balls = [], parts = [], crates = [];
 export const boats = []; // fishing boats: not saved, they simply put out again
