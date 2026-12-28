@@ -47,9 +47,7 @@
   #panel .scene-wrap { position: relative; width: 100%; max-width: 1180px; aspect-ratio: 16 / 9; max-height: 100%; border-radius: 8px; overflow: hidden; border: 1px solid rgba(196,162,102,0.55); box-shadow: 0 16px 48px rgba(0,0,0,0.72), inset 0 0 0 1px rgba(255,245,220,0.12); background: #14100c; user-select: none; }
   #panel .scene-img { width: 100%; height: 100%; object-fit: cover; display: block; filter: contrast(1.03) saturate(0.96); }
   #panel .scene-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 58%, rgba(12,9,6,0.52) 100%); pointer-events: none; }
-  #panel .hotspot { position: absolute; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14px; box-sizing: border-box; border-radius: 6px; transition: background 0.2s, box-shadow 0.2s; }
-  #panel .hotspot:hover { background: radial-gradient(circle at 50% 60%, rgba(255,224,140,0.22), rgba(255,224,140,0.02) 72%); box-shadow: inset 0 0 0 1px rgba(238,202,126,0.55); }
-  #panel .hotspot.active { background: radial-gradient(circle at 50% 60%, rgba(255,214,112,0.26), rgba(255,214,112,0.04) 72%); box-shadow: inset 0 0 0 1.5px rgba(244,210,132,0.8); }
+  #panel .hotspot { position: absolute; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14px; box-sizing: border-box; }
   #panel .hs-label { background: rgba(20, 15, 10, 0.84); color: #f6ead0; border: 1px solid rgba(212,175,108,0.68); border-radius: 4px; padding: 5px 14px; font-size: 13.5px; letter-spacing: 0.7px; text-transform: uppercase; box-shadow: 0 4px 14px rgba(0,0,0,0.6); transition: background 0.16s, border-color 0.16s, color 0.16s; }
   #panel .hotspot:hover .hs-label, #panel .hotspot.active .hs-label { background: rgba(46, 33, 18, 0.94); border-color: #f4d68c; color: #fff6dc; }
   #panel .hs-sub { font-size: 11px; color: #d9c294; margin-top: 3px; text-shadow: 0 1px 4px rgba(0,0,0,0.95); }
@@ -75,6 +73,9 @@
   #panel .hotspot { margin: 0; padding: 0 0 14px; background: none; border: 0; color: inherit; font-size: 16px; }
   #panel .stall-chip { margin: 0; padding: 6px 4px; }
   #panel button:focus-visible { outline: 3px solid #ffd76a; outline-offset: -3px; }
+  /* Only the name lights up on a place in a scene, never a box around it */
+  #panel .hotspot:hover, #panel .hotspot:focus-visible { background: none; outline: none; }
+  #panel .hotspot:focus-visible .hs-label { outline: 2px solid #ffd76a; outline-offset: 2px; }
   #panel .back-btn { background: rgba(196,162,102,0.16); border: 1px solid rgba(196,162,102,0.5); font-size: 13px; padding: 6px 12px; color: #f3e8ce; }
   #panel .back-btn:hover { background: rgba(196,162,102,0.28); }
   #panel .close { font-size: 13px; padding: 6px 14px; background: #1e4d66; border: 1px solid rgba(154,205,230,0.45); font-weight: bold; }
