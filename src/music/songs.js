@@ -1,0 +1,111 @@
+// Ten original tunes for a game set in the age of sail, stored as plain notes.
+//
+// Tune:   "A4.2 B4 -" is A4 for two units, B4 for one, a rest for one.
+//         One unit is an eighth note; bars are divided by |.
+// Chords: one entry per bar; several chords in a bar share it equally.
+// upm:    units (eighth notes) per minute.   pulse: units per beat.
+// form:   which strains one round plays.     style: how the band accompanies.
+// rounds: who plays in each round: [tune] or [tune, second voice under it].
+// place:  where in the game the tune belongs.
+export const SONGS = [
+  {
+    id: 'fair-wind', title: 'The Fair Wind', place: 'sea', key: 'D Mixolydian',
+    about: 'A jig for open water and full sails.',
+    upm: 330, bar: 6, pulse: 3, style: 'jig', form: 'AABB', drone: 'D', drum: 1,
+    rounds: [['fiddle'], ['recorder', 'fiddle']],
+    A: 'D5.2 A4 F#4.2 A4 | D5 E5 F#5 E5.2 D5 | C5.2 G4 E4.2 G4 | C5 D5 E5 D5.2 C5 | D5.2 A4 F#4.2 A4 | B4 C5 D5 G5.2 F#5 | E5 D5 C5 G4 A4 C5 | D5.3 D5.2 A4',
+    Ac: 'D|D|C|C|D|G|C|D',
+    B: 'F#5.2 F#5 F#5 E5 D5 | G5.2 G5 G5 F#5 G5 | A5.2 F#5 D5 E5 F#5 | E5.3 C5.2 D5 | F#5.2 F#5 F#5 E5 D5 | G5 F#5 G5 B5 A5 G5 | E5 F#5 G5 E5 D5 C5 | D5.3 D5.3',
+    Bc: 'D|G|D|C|D|G|C|D',
+  },
+  {
+    id: 'long-watch', title: 'The Long Watch', place: 'sea', key: 'D Dorian',
+    about: 'A slow air for calm seas and night sailing.',
+    upm: 190, bar: 6, pulse: 2, style: 'slow', form: 'AB', drone: '', drum: 0,
+    rounds: [['recorder'], ['fiddle', 'viol']],
+    A: 'D4.2 A4.3 G4 | F4.2 E4 F4 D4.2 | E4.2 G4.3 F4 | E4.6 | D4.2 A4.3 B4 | D5.3 C5 B4.2 | A4.2 G4 E4 C4.2 | D4.6',
+    Ac: 'Dm|Dm|C|Am|Dm|G|Am|Dm',
+    B: 'A4.2 C5.3 D5 | E5.2 D5 C5 G4.2 | A4.2 D5.3 E5 | C5.4 A4.2 | C5.2 A4 G4 F4.2 | G4.2 B4.3 A4 | G4.2 E4 D4 C4.2 | D4.6',
+    Bc: 'F|C|Dm|Am|F|G|C|Dm',
+  },
+  {
+    id: 'heave-her-home', title: 'Heave Her Home', place: 'sea', key: 'A minor',
+    about: 'A capstan march: one player calls and the rest answer.',
+    upm: 250, bar: 8, pulse: 2, style: 'march', form: 'AABB', drone: '', drum: 1,
+    rounds: [['fiddle', 'call'], ['recorder', 'fiddle']],
+    A: 'A4.2 A4 B4 C5.2 B4 A4 | G4.2 B4.2 D5.4 | E5.2 E5.2 C5.2 A4.2 | B4.4 E4.4 | A4.2 A4 B4 C5.2 D5 C5 | C5.2 A4.2 F4.4 | G4.2 B4.2 D5.2 B4.2 | A4.4 A4.4',
+    Ac: 'Am|G|Am|Em|Am|F|G|Am',
+    B: 'E5.3 D5 C5.2 G4.2 | D5.3 C5 B4.2 G4.2 | C5.2 B4 A4 E5.2 C5.2 | B4.6 B4.2 | C5.2 C5.2 A4.2 C5.2 | G4.2 C5.2 E5.4 | D5.2 B4.2 G4.2 B4.2 | A4.4 A4.4',
+    Bc: 'C|G|Am|Em|F|C|G|Am',
+  },
+  {
+    id: 'broken-anchor', title: 'The Broken Anchor', place: 'tavern', key: 'G major',
+    about: 'A hornpipe in the old three-beat style.',
+    upm: 310, bar: 12, pulse: 4, style: 'jig', form: 'AABB', drone: '', drum: 1,
+    rounds: [['fiddle'], ['recorder', 'fiddle']],
+    A: 'B4.2 G4.2 C5.2 E5.2 D5 C5 B4 A4 | B4.2 G4.2 E5.2 C5.2 A4.4 | B4 C5 D5.2 E5 F#5 G5.2 F#5 E5 D5.2 | E5.2 C5.2 A4.2 F#4.2 G4.4',
+    Ac: 'G C D|G C D|G C D|C D G',
+    B: 'G5.2 D5.2 E5 F#5 G5.2 F#5.2 D5.2 | E5.2 C5.2 D5 C5 B4.2 A4.4 | G5.2 D5 B4 E5 F#5 G5 E5 F#5 E5 D5 C5 | E5.2 C5 E5 D5.2 F#4.2 G4.4',
+    Bc: 'G Em D|C G D|G Em D|C D G',
+  },
+  {
+    id: 'small-beer', title: 'Small Beer', place: 'tavern', key: 'D major',
+    about: 'A cheerful jig for a crowded room.',
+    upm: 345, bar: 6, pulse: 3, style: 'jig', form: 'AABB', drone: '', drum: 1,
+    rounds: [['recorder'], ['fiddle', 'recorder']],
+    A: 'F#4 G4 A4 A4.2 F#4 | G4 A4 B4 B4.3 | A4 D5 C#5 D5.2 A4 | B4 A4 G4 E4.3 | F#4 G4 A4 A4.2 F#4 | G4 B4 D5 D5 B4 G4 | A4 C#5 E5 C#5 B4 A4 | D5.3 D4.3',
+    Ac: 'D|G|D|A|D|G|A|D',
+    B: 'D5 E5 F#5 F#5.2 D5 | E5 C#5 A4 A4.3 | B4 C#5 D5 D5.2 B4 | A4 B4 C#5 A4.3 | D5 E5 F#5 A5.2 F#5 | G5 F#5 E5 D5.2 B4 | A4 C#5 E5 G5 E5 C#5 | D5.3 D5.3',
+    Bc: 'D|A|G|A|D|G|A|D',
+  },
+  {
+    id: 'candle-end', title: 'Candle End', place: 'tavern', key: 'E minor',
+    about: 'A swaying ballad for the last hour of the night.',
+    upm: 240, bar: 6, pulse: 2, style: 'sway', form: 'AABB', drone: '', drum: 0,
+    rounds: [['fiddle'], ['recorder', 'viol']],
+    A: 'E4.2 G4.2 B4.2 | A4.3 G4 F#4.2 | G4.2 B4.2 E5.2 | D5.4 B4.2 | C5.3 B4 G4.2 | B4.2 D5.2 B4.2 | A4.2 F#4.2 D4.2 | E4.6',
+    Ac: 'Em|D|Em|Bm|C|G|D|Em',
+    B: 'B4.2 D5.2 G5.2 | F#5.3 E5 D5.2 | E5.2 C5.2 G4.2 | A4.6 | B4.2 E5.2 D5 B4 | C5.2 B4 A4 G4.2 | F#4.2 A4.2 F#4.2 | E4.6',
+    Bc: 'G|D|C|D|Em|C|D|Em',
+  },
+  {
+    id: 'governors-minuet', title: "The Governor's Minuet", place: 'tavern', key: 'G major',
+    about: 'A polite dance for a rich port.',
+    upm: 270, bar: 6, pulse: 2, style: 'sway', form: 'AABB', drone: '', drum: 0,
+    rounds: [['recorder'], ['fiddle', 'viol']],
+    A: 'B4.2 D5.2 G5.2 | F#5 E5 D5.2 A4.2 | B4.2 E5.2 G5.2 | F#5.4 D5.2 | E5 D5 C5.2 E5.2 | D5 C5 B4.2 D5.2 | C5 B4 A4.2 F#4.2 | G4.6',
+    Ac: 'G|D|Em|D|C|G|D|G',
+    B: 'A4.2 D5.2 F#5.2 | G5 F#5 G5.2 D5.2 | E5 F#5 G5.2 E5.2 | D5.4 A4.2 | B4 C5 B4.2 G4.2 | C5 D5 C5.2 A4.2 | D5 C5 A4.2 F#4.2 | G4.6',
+    Bc: 'D|G|C|D|Em|Am|D|G',
+  },
+  {
+    id: 'no-kings-colours', title: "No King's Colours", place: 'cove', key: 'A minor',
+    about: 'A guitar tune over a falling Spanish bass.',
+    upm: 270, bar: 6, pulse: 2, style: 'ground', form: 'AABB', drone: '', drum: 1,
+    rounds: [['guitar'], ['fiddle', 'viol']],
+    A: 'A4.3 B4 C5.2 | B4.3 A4 G4.2 | A4.3 G4 F4.2 | E4.4 G#4.2 | A4 B4 C5.2 E5.2 | D5.3 C5 B4.2 | C5.2 A4.2 F4.2 | E4 F4 G#4.4',
+    Ac: 'Am|G|F|E|Am|G|F|E',
+    B: 'E5.3 F5 E5 C5 | D5.3 E5 D5 B4 | C5.3 D5 C5 A4 | B4.4 E5.2 | E5 D5 C5 B4 A4.2 | D5 C5 B4 A4 G4.2 | C5 B4 A4 G4 F4.2 | E4.2 G#4.2 B4.2',
+    Bc: 'Am|G|F|E|Am|G|F|E',
+  },
+  {
+    id: 'black-powder', title: 'Black Powder', place: 'cove', key: 'E Dorian',
+    about: 'A fast, uneven jig with a hurdy-gurdy drone.',
+    upm: 350, bar: 9, pulse: 3, style: 'jig', form: 'AABB', drone: 'E', drum: 1,
+    rounds: [['fiddle'], ['recorder', 'fiddle']],
+    A: 'E4.2 B4 B4 A4 B4 G4.2 E4 | D4.2 A4 A4 G4 A4 F#4.2 D4 | E4.2 B4 B4 C#5 D5 E5.2 B4 | D5 B4 G4 A4.2 F#4 E4.3',
+    Ac: 'Em|D|Em|G D Em',
+    B: 'E5.2 B4 E5 F#5 G5 F#5 E5 D5 | F#5.2 D5 A4 D5 F#5 A5 F#5 D5 | E5 F#5 G5 D5 B4 G4 A4.2 B4 | D5 B4 G4 A4 G4 F#4 E4.3',
+    Bc: 'Em Em D|D|Em G D|G D Em',
+  },
+  {
+    id: 'dead-mans-share', title: "Dead Man's Share", place: 'cove', key: 'D minor',
+    about: 'A dark, slow song for a low bowed viol.',
+    upm: 215, bar: 8, pulse: 2, style: 'slow', form: 'AB', drone: '', drum: 0,
+    rounds: [['viol'], ['fiddle', 'viol']],
+    A: 'D4.3 E4 F4.2 A4.2 | Bb4.3 A4 G4.2 D4.2 | C#4.2 E4.2 A4.2 G4.2 | F4.4 D4.4 | A4.3 Bb4 A4.2 F4.2 | G4.3 A4 Bb4.2 G4.2 | A4.2 E4.2 C#4.2 E4.2 | D4.8',
+    Ac: 'Dm|Gm|A|Dm|Dm|Gm|A|Dm',
+    B: 'A4.2 C5.4 A4.2 | G4.2 E4.2 G4.2 C5.2 | D5.3 C5 A4.2 F4.2 | E4.4 A4.4 | Bb4.3 C5 D5.2 Bb4.2 | G4.2 Bb4.2 D5.2 Bb4.2 | A4.2 G4.2 E4.2 C#4.2 | D4.8',
+    Bc: 'F|C|Dm|A|Bb|Gm|A|Dm',
+  },
+];

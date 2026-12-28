@@ -1,5 +1,6 @@
 import { $, clamp } from './util.js';
 import { player } from './state.js';
+import { createMusic } from './music/player.js';
 
 export const audio = (() => {
   let ac = null, master = null, noiseBuf = null, oceanGain = null, oceanFilt = null, wakeGain = null, rainGain = null, galeGain = null;
@@ -325,69 +326,17 @@ export const audio = (() => {
     r2.f.frequency.exponentialRampToValueAtTime(60, t + 2.1);
   }
 
-  // Procedural tavern sea-shanty / jig (D Dorian plucked lute + gentle bass)
-  let shantyTimer = null, shantyStep = 0, shantyIdx = 0;
-  const SHANTIES = [
-    // Classic lively 6/8 tavern jig in D Dorian (Hz, 0 = rest)
-    {
-      tempo: 195,
-      mel: [293.7, 349.2, 440, 440, 493.9, 440, 392, 349.2, 329.6, 293.7, 329.6, 349.2,
-            293.7, 349.2, 440, 523.3, 587.3, 523.3, 440, 392, 349.2, 329.6, 293.7, 0],
-      bas: [146.8, 0, 0, 146.8, 0, 0, 130.8, 0, 0, 130.8, 0, 0,
-            146.8, 0, 0, 174.6, 0, 0, 130.8, 0, 0, 146.8, 0, 0],
-    },
-    // Warm sway sea-shanty in A minor
-    {
-      tempo: 225,
-      mel: [220, 261.6, 329.6, 329.6, 392, 329.6, 293.7, 261.6, 293.7, 329.6, 261.6, 220,
-            220, 329.6, 392, 440, 392, 329.6, 293.7, 261.6, 246.9, 220, 220, 0],
-      bas: [110, 0, 0, 110, 0, 0, 98, 0, 0, 110, 0, 0,
-            110, 0, 0, 130.8, 0, 0, 98, 0, 0, 110, 0, 0],
-    },
-  ];
-
-  function pluck(t, freq, dur, vol) {
-    const o = ac.createOscillator(), o2 = ac.createOscillator();
-    o.type = 'triangle'; o2.type = 'sine';
-    o.frequency.setValueAtTime(freq, t);
-    o2.frequency.setValueAtTime(freq * 2, t);
-    const f = ac.createBiquadFilter();
-    f.type = 'lowpass'; f.frequency.setValueAtTime(freq * 4.5, t);
-    f.frequency.exponentialRampToValueAtTime(Math.max(300, freq * 1.4), t + dur);
-    const g = ac.createGain(), g2 = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    g2.gain.value = 0.25;
-    o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(master);
-    o.start(t); o.stop(t + dur + 0.02); o2.start(t); o2.stop(t + dur + 0.02);
-  }
-
-  function startTavernMusic(nextTune = false) {
+  // Tunes from src/music/, one at a time
+  let music = null;
+  const running = () => !!ac && ac.state === 'running';
+  /** Resolves once the tune starts, and rejects if its instruments cannot be loaded. */
+  async function playTune(id, options) {
     init();
-    if (nextTune) shantyIdx = (shantyIdx + 1) % SHANTIES.length;
-    if (shantyTimer) { clearInterval(shantyTimer); shantyTimer = null; }
-    shantyStep = 0;
-    const sh = SHANTIES[shantyIdx];
-    const tick = () => {
-      if (!ac || muted || ac.state !== 'running') return;
-      const t = ac.currentTime;
-      const m = sh.mel[shantyStep % sh.mel.length];
-      const b = sh.bas[shantyStep % sh.bas.length];
-      if (m > 0) pluck(t, m, 0.34, 0.068);
-      if (b > 0) {
-        pluck(t, b, 0.45, 0.055);
-        tone(t, 0.08, 92, 46, 'sine', 0.045, master); // soft bodhran beat
-      }
-      shantyStep++;
-    };
-    tick();
-    shantyTimer = setInterval(tick, sh.tempo);
+    if (!ac) return;
+    music ??= createMusic(ac, master);
+    await music.play(id, options);
   }
-
-  function stopTavernMusic() {
-    if (shantyTimer) { clearInterval(shantyTimer); shantyTimer = null; }
-  }
+  function stopTune() { music?.stop(); }
 
   function updateAmbient(speed, isDocked, stormInt = 0) {
     if (!ac || ac.state !== 'running' || !oceanGain || !wakeGain) return;
@@ -400,5 +349,5 @@ export const audio = (() => {
     if (galeGain) galeGain.gain.setTargetAtTime(st * st * (isDocked ? 0.025 : 0.065), t, 0.35);
   }
 
-  return { init, toggleMute, cannon, hit, splash, sink, sail, dock, coin, upgrade, salvage, warn, gull, spyglass, chart, anchor, thunder, startTavernMusic, stopTavernMusic, updateAmbient };
+  return { init, toggleMute, cannon, hit, splash, sink, sail, dock, coin, upgrade, salvage, warn, gull, spyglass, chart, anchor, thunder, running, playTune, stopTune, updateAmbient };
 })();
