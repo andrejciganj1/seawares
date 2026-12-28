@@ -13,7 +13,7 @@ import { damage } from './combat.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
 import { refreshPanel } from '../ui/port.js';
-import { toastEl, toast } from '../ui/toast.js';
+import { toast } from '../ui/toast.js';
 
 let panelT = 0, gullT = 2.5;
 function nearShore() {
@@ -173,7 +173,6 @@ export function update(dt) {
     if (c.life <= 0 || c.qty <= 0) crates.splice(i, 1);
   }
 
-  if (state.toastT > 0) { state.toastT -= dt; if (state.toastT <= 0) toastEl.style.opacity = 0; }
   audio.updateAmbient(player.v, state.docked >= 0, state.playerStorm);
   updateStreaks(dt);
   gullT -= dt;

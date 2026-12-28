@@ -2,6 +2,7 @@ import { state, player, keys } from './state.js';
 import { isShallow } from './world/terrain.js';
 import { ports, inHarbour } from './world/ports.js';
 import { audio } from './audio.js';
+import { setPaused } from './pause.js';
 import { fire } from './sim/combat.js';
 import { crewFactor } from './sim/ships.js';
 import { renderPortPanel, openPanel, closePanel } from './ui/port.js';
@@ -24,6 +25,8 @@ addEventListener('keydown', e => {
     }
     return;
   }
+  if (k === 'p') { setPaused(!state.paused); return; }
+  if (state.paused && k !== 'm' && k !== 'escape') return;
   if (k === 'escape') {
     if (state.spyglass) { state.spyglass = false; audio.spyglass(false); }
     if (state.showMap) state.showMap = false;

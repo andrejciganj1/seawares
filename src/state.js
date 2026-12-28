@@ -4,6 +4,7 @@ export const state = {
   chartDirty: true,
   lastRevealX: -1e9,
   lastRevealY: -1e9,
+  paused: false,
   windA: 0,
   time: 0,
   gold: 250,

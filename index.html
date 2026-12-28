@@ -15,6 +15,7 @@
   #help kbd { background: #e8d8b5; color: #1c1610; border-radius: 3px; padding: 1px 5px; font-family: monospace; font-size: 11px; }
   #toast { z-index: 30; top: 16px; left: 50%; transform: translateX(-50%); font-size: 14.5px; transition: opacity 0.3s; opacity: 0; border-color: rgba(232,195,116,0.55); }
   #hint { bottom: 74px; left: 50%; transform: translateX(-50%); font-size: 14.5px; display: none; border-color: rgba(232,195,116,0.55); }
+  #paused { display: none; top: 30%; left: 50%; transform: translateX(-50%); font: 20px Georgia, serif; color: #f6ead0; padding: 14px 26px; pointer-events: auto; cursor: pointer; border-color: rgba(232,195,116,0.7); z-index: 10; }
   #menu { position: fixed; top: 14px; right: 114px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
   #menu .hud { position: static; padding: 6px 13px; pointer-events: auto; cursor: pointer; font-family: inherit; color: #f3e8ce; user-select: none; letter-spacing: 0.3px; }
   #menu .hud:hover { background: rgba(34, 28, 22, 0.9); border-color: rgba(232,195,116,0.7); }
@@ -84,8 +85,10 @@
 <div id="stats" class="hud"></div>
 <div id="toast" class="hud"></div>
 <div id="hint" class="hud"></div>
+<button id="paused" class="hud">Paused · press P or click to continue</button>
 <div id="menu">
   <button id="mute" class="hud" title="Toggle audio (V)">Sound: ON</button>
+  <button id="pause" class="hud" title="Pause or resume (P)">Pause</button>
   <button id="save" class="hud" title="Save this voyage">Save</button>
   <button id="load" class="hud" title="Go back to your last manual save">Load</button>
   <button id="new" class="hud" title="Start over in a new world">New voyage</button>
@@ -93,7 +96,7 @@
 <div id="fps" class="hud">-- FPS</div>
 <div id="help" class="hud">
   <kbd>A</kbd>/<kbd>D</kbd> steer (or pan spyglass) &nbsp; <kbd>W</kbd>/<kbd>S</kbd> sails &amp; anchor &nbsp; <kbd>Q</kbd>/<kbd>E</kbd> port/starboard &nbsp; <kbd>Space</kbd> broadside<br>
-  <kbd>F</kbd> dock &nbsp; <kbd>M</kbd> sea chart &nbsp; <kbd>N</kbd> spyglass &nbsp; <kbd>V</kbd> mute &nbsp; <span id="seed"></span>
+  <kbd>F</kbd> dock &nbsp; <kbd>M</kbd> sea chart &nbsp; <kbd>N</kbd> spyglass &nbsp; <kbd>P</kbd> pause &nbsp; <kbd>V</kbd> mute &nbsp; <span id="seed"></span>
 </div>
 <div id="panel"></div>
 <script type="module" src="src/main.js"></script>

@@ -5,7 +5,8 @@ import { islands, isLand } from '../world/terrain.js';
 import { ports, NP } from '../world/ports.js';
 import { zoom, ctx, W, H } from './canvas.js';
 import { drawPeriodMap } from './chart.js';
-import { bakeIslandTerrain, bakeIslandFoliage, drawReef, drawLandmark } from './islands.js';
+import { readyIsland, tendIslands } from './islandCache.js';
+import { drawReef, drawLandmark } from './islands.js';
 import { oceanImg, streaks, drawWaves } from './ocean.js';
 import { drawShip } from './ships.js';
 import { cloudSpr, stormSpr, puffSpr, flashSpr, lanternSpr, beamSpr, houseSprs, pirateHouseSprs } from './sprites.js';
@@ -13,6 +14,7 @@ import { drawSpyglass } from './spyglass.js';
 
 export function render() {
   const vx0 = player.x - W / 2 / zoom, vy0 = player.y - H / 2 / zoom, vw = W / zoom, vh = H / zoom;
+  tendIslands(vx0, vy0, vw, vh);
   if (!oceanImg) { ctx.fillStyle = '#163f5b'; ctx.fillRect(0, 0, W, H); }
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-player.x, -player.y);
@@ -33,11 +35,11 @@ export function render() {
 
   const vis = (o, m) => o.x > vx0 - m && o.x < vx0 + vw + m && o.y > vy0 - m && o.y < vy0 + vh + m;
 
-  // terrain (4x sharper lazily-baked per-island painterly terrain — zero cost at open sea)
+  // terrain (4x sharper lazily-baked per-island painterly terrain — see islandCache.js)
   for (const is of islands) {
     const R = is.r * 1.28;
     if (!vis(is, R + 16)) continue;
-    if (!is.terrain) bakeIslandTerrain(is);
+    readyIsland(is);
     ctx.drawImage(is.terrain.canvas, is.terrain.x, is.terrain.y, is.terrain.size, is.terrain.size);
   }
 
@@ -73,7 +75,7 @@ export function render() {
   }
   for (const is of islands) {
     if (!vis(is, is.r * 1.3 + 40)) continue;
-    if (!is.foliage) bakeIslandFoliage(is);
+    readyIsland(is);
     ctx.drawImage(is.foliage.canvas, is.foliage.x, is.foliage.y, is.foliage.size, is.foliage.size);
     for (const d of is.reefs) if (vis(d, 30)) drawReef(d);
   }

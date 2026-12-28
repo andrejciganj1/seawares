@@ -6,7 +6,8 @@ import { sampleHf } from '../world/terrain.js';
 import { ctx } from './canvas.js';
 import { treeSprites, palmSpr, pineSpr, cragSpr, bushSpr, houseSprs, mineSpr } from './sprites.js';
 
-export function bakeIslandTerrain(is) {
+/** Generator: yields every few rows so the work can be spread over several frames. */
+export function* paintIslandTerrain(is) {
   const step = 2; // 4x sharper than RES=8 (2 world px per texel)
   const R = is.r * 1.28, x0 = is.x - R, y0 = is.y - R;
   const sz = Math.ceil((R * 2) / step);
@@ -16,6 +17,7 @@ export function bakeIslandTerrain(is) {
   const img = g.createImageData(sz, sz), px = img.data;
   const lerp = (a, b, t) => a + (b - a) * t;
   for (let py = 0; py < sz; py++) {
+    if (py % 8 === 7) yield;
     const wy = y0 + py * step;
     for (let px_ = 0; px_ < sz; px_++) {
       const wx = x0 + px_ * step;
