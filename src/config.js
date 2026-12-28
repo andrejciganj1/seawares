@@ -7,6 +7,7 @@ export const TAU = Math.PI * 2;
 export const RELOAD = 2.6, BALL_V = 430, BALL_LIFE = 0.85, BALL_DMG = 7;
 export const HARBOUR_R = 320;
 export const ZOOM = 1.45;
+export const FISHER_SPEED = 24;
 export const N_TRADERS = 100, N_RAIDERS = 24, N_WARDENS = 12;
 
 export const GOODS = [
@@ -24,6 +25,12 @@ export const STAGES = [
   { n: 'Outpost', at: 0, size: 1 }, { n: 'Village', at: 18, size: 1 }, { n: 'Town', at: 36, size: 2 },
   { n: 'Major Port', at: 62, size: 3 }, { n: 'Grand Harbour', at: 84, size: 3 },
 ];
+
+// What a port asks for as it develops: everyone needs food, towns need materials, rich ports want luxuries.
+// `stage` is the first stage (see STAGES) that asks for the good.
+export const NEEDS = [{ g: 0, stage: 0 }, { g: 2, stage: 0 }, { g: 1, stage: 0 }, { g: 3, stage: 1 }, { g: 4, stage: 2 },
+  { g: 5, stage: 2 }, { g: 6, stage: 3 }, { g: 7, stage: 3 }];
+export const LUXURIES = [3, 5, 6, 7]; // Cloth, Tea, Spice, Pearls
 
 export const UPG_MAT = { hull: 1, cannons: 4, hold: 1, sails: 3 }; // Timber, Iron, Timber, Cloth
 

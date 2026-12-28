@@ -2,7 +2,7 @@ import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG } from '../conf
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
-import { trend } from '../world/growth.js';
+import { trend, missingLuxuries, fishSupply } from '../world/growth.js';
 import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
 import { audio } from '../audio.js';
@@ -104,7 +104,10 @@ export function growthReport(p) {
   const trade = t.trade < 6 ? 'Trade is quiet' : t.trade < 14 ? 'Trade is steady' : t.trade < 25 ? 'Trade is brisk' : 'Trade is booming';
   const raids = t.raid < 0.3 ? 'the sea lanes are safe' : t.raid < 1.3 ? 'raiders are taking some ships' : 'raiders are choking the sea lanes';
   const way = ['The port is shrinking.', 'The port is holding steady.', 'The port is growing.'][trend(t) + 1];
-  return `${way} ${trade} and ${raids}.${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
+  const short = missingLuxuries(p).map(g => GOODS[g].n.toLowerCase()), list = short.length > 1 ? `${short.slice(0, -1).join(', ')} and ${short.at(-1)}` : short[0];
+  const wishes = short.length ? ` ${t.dev > 45 ? 'Its wealthy citizens are' : 'The people are'} short of ${list}, which holds the port back.` : '';
+  const fish = fishSupply(t) > 0.6 ? ' Good fishing keeps food cheap.' : '';
+  return `${way} ${trade} and ${raids}.${wishes}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
 }
 /** Called every frame while in port: keeps the harbour scene alive. */
 export function animatePort(force = false) {
@@ -127,7 +130,7 @@ export function renderPortPanel() {
       const low = GOODS.map((g, i) => p.stock[i] < 25 ? g.n : '').filter(Boolean);
       const shortTxt = low.length ? `<div class="sub" style="color:#9c2b1c"><b>Local shortages:</b> ${low.join(', ')} (high prices here!)</div>` : '';
       drawer = `<h3>Harbour Waterfront</h3>
-        <div class="sub"><b>${p.biome} ${STAGES[p.town.stage].n.toLowerCase()}</b> · Produces <span class="pill-prod">${names(p.produces)}</span> · Needs <span class="pill-want">${names(p.wants)}</span></div>
+        <div class="sub"><b>${p.biome} ${STAGES[p.town.stage].n.toLowerCase()}</b> · Produces <span class="pill-prod">${names(p.produces)}</span> · Needs <span class="pill-want" data-k="wants"></span></div>
         ${shortTxt}
         ${prosperityBlock}
         <div class="sub">Click a building above to enter the <b>Market</b>, <b>Tavern</b>, or <b>Shipyard</b>.</div>`;
@@ -276,6 +279,7 @@ export function refreshPanel() {
   if (state.docked < 0) return;
   const p = ports[state.docked];
   if (cells.tier && !p.pirate) cells.tier.textContent = STAGES[p.town.stage].n;
+  if (cells.wants) cells.wants.textContent = p.wants.map(g => GOODS[g].n).join(', ');
   if (cells.devBar) { cells.devBar.style.width = `${p.town.dev}%`; cells.devInfo.textContent = growthReport(p); }
   if (cells.gold) cells.gold.textContent = state.gold;
   if (cells.hold) cells.hold.textContent = `${cargoUsed()} / ${state.hold}`;

@@ -136,7 +136,7 @@ const COVE_NAMES = ['Skull Reef', 'Cutthroat Cove', 'Blackwater Den'];
     p.landmarks = [];
     p.maxCrewPool = 14; p.crewAvail = 14; p.crewCost = 12;
     p.upgrades = ['cannons', 'sails', 'hull'];
-    p.town = foundTown(2, 0); // coves live off plunder, so they neither grow nor shrink
+    p.town = { ...foundTown(2, 0), fish: 0 }; // coves live off plunder, so they neither grow nor shrink
   }
 }
 export const NP = ports.length;

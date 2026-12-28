@@ -1,6 +1,6 @@
 import { TAU } from '../config.js';
 import { h2 } from '../random.js';
-import { ships, balls, parts, crates, state, player, storms } from '../state.js';
+import { ships, boats, balls, parts, crates, state, player, storms } from '../state.js';
 import { islands, isLand } from '../world/terrain.js';
 import { ports, NP } from '../world/ports.js';
 import { zoom, ctx, W, H } from './canvas.js';
@@ -8,7 +8,8 @@ import { drawPeriodMap } from './chart.js';
 import { readyIsland, tendIslands } from './islandCache.js';
 import { drawReef, drawLandmark } from './islands.js';
 import { oceanImg, streaks, drawWaves } from './ocean.js';
-import { drawShip } from './ships.js';
+import { afloat } from '../sim/fishing.js';
+import { drawShip, drawFisher } from './ships.js';
 import { cloudSpr, stormSpr, puffSpr, flashSpr } from './sprites.js';
 import { drawTownGround, drawTown, drawTownName } from './towns.js';
 import { drawSpyglass } from './spyglass.js';
@@ -133,6 +134,7 @@ export function render() {
     ctx.fillRect(c.x - 6, c.y - 6 + bob, 12, 12); ctx.strokeRect(c.x - 6, c.y - 6 + bob, 12, 12);
   }
 
+  for (const b of boats) if (vis(b, 40) && afloat(b)) drawFisher(b);
   for (const s of ships) if (!s.dead && vis(s, 80)) drawShip(s);
   for (let i = 0; i < NP; i++) if (vis(ports[i], 420)) drawTownName(ports[i], i);
 

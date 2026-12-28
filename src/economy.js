@@ -1,8 +1,9 @@
 import { GOODS, UPG_MAT, UPG } from './config.js';
+import { fishSupply } from './world/growth.js';
 import { clamp } from './util.js';
 import { upg, player } from './state.js';
 
-export const foodPrice = p => p.pirate ? 1 : Math.max(1, Math.round(2 * clamp(Math.pow(100 / ((p.stock[0] + p.stock[2]) * 0.5 + 12), 0.45), 0.55, 2.5)));
+export const foodPrice = p => p.pirate ? 1 : Math.max(1, Math.round(2 * (1 - 0.3 * fishSupply(p.town)) * clamp(Math.pow(100 / ((p.stock[0] + p.stock[2]) * 0.5 + 12), 0.45), 0.55, 2.5)));
 export const shotPrice = p => p.pirate ? 1 : Math.max(1, Math.round(2 * clamp(Math.pow(100 / (p.stock[4] + 10), 0.45), 0.55, 2.5)));
 export const repairRate = p => p.pirate ? 1.25 : 1.5 * clamp(Math.pow(100 / (p.stock[1] + 12), 0.35), 0.65, 1.85);
 export const upgCost = (p, k) => Math.round(UPG[k].cost * (upg[k] + 1) * (p.pirate ? 0.95 : clamp(Math.pow(100 / (p.stock[UPG_MAT[k]] + 15), 0.28), 0.8, 1.4)));

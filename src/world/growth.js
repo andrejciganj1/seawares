@@ -1,6 +1,6 @@
 // How ports develop. Trade raises a port's prosperity, raids on its merchants lower it, and everything else
 // (economy, buildings, roads, chart symbol) is derived from `town.dev`, so there is one number to reason about.
-import { GOODS, STAGES } from '../config.js';
+import { GOODS, STAGES, NEEDS, LUXURIES } from '../config.js';
 import { clamp } from '../util.js';
 
 const TRADE_MEMORY = 300, RAID_MEMORY = 420; // seconds until activity is mostly forgotten
@@ -10,12 +10,18 @@ const GROW_TIME = 520;       // seconds to close most of the gap to where trade 
 const RAID_SHOCK = 1.6;      // prosperity lost on the spot when a merchant is taken
 const RUIN_TIME = 1.6 / 60;  // prosperity per second at which old ruins are cleared
 const CARGO = 30;            // units in one full merchant hold
+const FISH_MEMORY = 240;     // seconds until a landed catch is eaten
+const CATCH = 0.06;          // trade brought by one landed catch
+const LUXURY_BONUS = 2.2;    // a luxury the port is asking for does more for it than another load of grain
+const PLENTY = 20;           // stock of a luxury at which nobody in the port goes without
+const UNREST = 0.3;          // share of its potential a rich port loses when it has no luxuries at all
+const MAX_WANTS = 4;
 export const PLAYER_WEIGHT = 4; // the player is one ship among a hundred, so their dealings count for more
 
 /** Starting state for a port: trade already matches its size, so nothing lurches when the voyage begins. */
 export function foundTown(size, luck) {
   const dev = (size === 1 ? 10 : size === 2 ? 40 : 64) + luck * 13;
-  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev) });
+  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev), comfort: 1, fish: boatsFor(dev) * 2.4 });
 }
 /** Set trade to the level that would just keep the port at its present size. */
 export function settleTrade(t) {
@@ -31,7 +37,15 @@ export function stageFor(dev, current = -1) {
 }
 
 /** Where the port is heading if trade and raiding stay as they are. */
-export const outlook = t => 100 * t.trade / (t.trade + TRADE_HALF) / (1 + t.raid * RAID_BITE);
+export const outlook = t => 100 * t.trade / (t.trade + TRADE_HALF) / (1 + t.raid * RAID_BITE) * (1 - UNREST * refinement(t) * (1 - t.comfort));
+/** How much the townspeople have come to expect luxuries, 0 to 1. */
+const refinement = t => clamp((t.dev - 30) / 45, 0, 1);
+/** Fishing boats a port can support. */
+export const boatsFor = dev => 1 + Math.floor(dev / 17);
+/** How well the boats are feeding the port, 0 to 1. Fish spares the grain stores and makes provisions cheaper. */
+export const fishSupply = t => clamp(t.fish / 12, 0, 1);
+/** Luxuries the port is asking for and running short of. */
+export const missingLuxuries = p => p.wants.filter(g => LUXURIES.includes(g) && p.stock[g] < PLENTY * 0.5);
 export function trend(t) {
   const gap = outlook(t) - t.dev;
   return gap > 4 ? 1 : gap < -4 ? -1 : 0;
@@ -39,6 +53,14 @@ export function trend(t) {
 
 export function recordTrade(p, units, weight = 1) {
   if (!p.pirate) p.town.trade += (units / CARGO) * weight;
+}
+/** Cargo brought in, which counts for more when it is a luxury the port is asking for. */
+export function recordDelivery(p, g, units, weight = 1) {
+  recordTrade(p, units, weight * (LUXURIES.includes(g) && p.wants.includes(g) ? LUXURY_BONUS : 1));
+}
+export function recordCatch(p) {
+  p.town.fish += 1;
+  p.town.trade += CATCH;
 }
 export function recordRaid(p, weight = 1) {
   if (p.pirate) return;
@@ -56,6 +78,9 @@ export function growTown(p, dt) {
   const t = p.town;
   t.trade *= Math.exp(-dt / TRADE_MEMORY);
   t.raid *= Math.exp(-dt / RAID_MEMORY);
+  t.fish *= Math.exp(-dt / FISH_MEMORY);
+  const lux = p.wants.filter(g => LUXURIES.includes(g));
+  t.comfort = lux.length ? lux.reduce((sum, g) => sum + Math.min(1, p.stock[g] / PLENTY), 0) / lux.length : 1;
   t.dev = clamp(t.dev + (outlook(t) - t.dev) * dt / GROW_TIME, 0, 100);
   t.peak = Math.max(t.dev, t.peak - RUIN_TIME * dt);
   const was = t.stage;
@@ -74,15 +99,19 @@ function economyScale(dev) {
 /** Derive what the port makes, needs and offers from its prosperity. */
 export function applyTown(p) {
   const mult = economyScale(p.town.dev), size = p.size = STAGES[p.town.stage].size;
+  // The newest and finest wishes come first
+  p.wants = NEEDS.filter(n => n.stage <= p.town.stage && !p.produces.includes(n.g)).map(n => n.g).reverse().slice(0, MAX_WANTS);
+  const taste = refinement(p.town), fed = fishSupply(p.town);
   p.maxStock = Math.round(380 * mult);
   GOODS.forEach((_, g) => {
     const made = p.produces.includes(g);
     p.natural[g] = (made ? 230 : p.wants.includes(g) ? 35 : 95) * mult;
     p.prodRate[g] = made ? 0.48 * mult : 0;
     p.consRate[g] = mult * (made ? 0.06
-      : g === 0 || g === 2 ? 0.22                          // Grain & Salt feed the port
-      : g === 1 || g === 4 || g === 3 ? (size >= 2 ? 0.20 : 0.08) // Shipyard materials
-      : size === 3 ? 0.22 : size === 2 ? 0.12 : 0.03);     // Tea, Spice, Pearls
+      : g === 0 ? 0.22 * (1 - 0.35 * fed)                  // Grain feeds the port, less so when the fishing is good
+      : g === 2 ? 0.22                                     // Salt keeps its food
+      : g === 1 || g === 4 ? (size >= 2 ? 0.20 : 0.08)     // Shipyard materials
+      : 0.03 + (p.wants.includes(g) ? 0.03 + 0.07 * taste : 0)); // Luxuries: the richer the port, the more it uses
   });
   p.maxCrewPool = size === 1 ? 4 : size === 2 ? 10 : 18;
   p.crewCost = size === 1 ? 22 : size === 2 ? 18 : 15;

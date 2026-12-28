@@ -9,6 +9,7 @@ import { recordTrade, settleTrade } from '../world/growth.js';
 import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { damage } from './combat.js';
+import { launchBoats } from './fishing.js';
 import { stormAt } from './storms.js';
 
 export function crewFactor(s) {
@@ -102,6 +103,7 @@ export function newRoam(s) {
   s.pi = 0; s.state = 'roam'; s.target = null;
 }
 export function newWorld() {
+  launchBoats();
   state.windA = rnd() * TAU;
   setPlayer(mkShip('player', true));
   ports[0].visited = true;
