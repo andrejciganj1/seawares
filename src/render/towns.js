@@ -3,6 +3,7 @@ import { TAU, HARBOUR_R } from '../config.js';
 import { clamp } from '../util.js';
 import { h2 } from '../random.js';
 import { state } from '../state.js';
+import { hasWork } from '../world/growth.js';
 import { ctx } from './canvas.js';
 import { drawSprite } from './models.js';
 import { drawFoliage } from './islands.js';
@@ -13,6 +14,7 @@ const BUILD_SPAN = 2.5; // prosperity over which a new building goes from bare f
 /** What to show on a plot now: a model name and level, or null while the plot is still empty. */
 export function standing(p, lot) {
   const { dev, peak } = p.town;
+  if (lot.fund) return hasWork(p, lot.fund) ? { type: lot.type, level: 0 } : null;
   if (dev < lot.at) return peak > lot.at && lot.type === 'home' ? { type: 'ruin', level: 0 } : null;
   if (lot.type !== 'home') return { type: lot.type, level: p.pirate ? 1 : p.size - 1 };
   if (dev < lot.at + BUILD_SPAN && !p.pirate && lot.at > 1.5) return { type: 'frame', level: 0 };

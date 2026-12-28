@@ -1,11 +1,12 @@
 import { WORLD, TAU, N_TRADERS, N_RAIDERS, N_WARDENS, G, KIND } from '../config.js';
 import { clamp, angDiff } from '../util.js';
 import { rnd } from '../random.js';
-import { ships, state, upg, player, setPlayer, storms } from '../state.js';
+import { ships, state, player, setPlayer, storms } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { pointFree, findPath } from '../world/nav.js';
 import { ports, lawfulPorts, piratePorts, route, inHarbour } from '../world/ports.js';
 import { recordTrade, settleTrade } from '../world/growth.js';
+import { fitOut } from '../trade.js';
 import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { damage } from './combat.js';
@@ -48,7 +49,7 @@ export function resetShip(s, initial = false) {
     path: null, pi: 0, state: 'roam', timer: 0, target: null, enemy: null, enemyT: 0, scanT: Math.random() * 0.5, stuckT: 0, chaseT: 0, captain: null, lair: null });
   s.cargo.fill(0); s.wake.length = 0; s.a = Math.random() * TAU;
   if (s.kind === 'player') {
-    s.maxHp = 100 + upg.hull * 40; s.hp = s.maxHp; s.cannons = 4 + upg.cannons * 2; s.speed = KIND.player.speed * (1 + upg.sails * 0.08);
+    if (player) { fitOut(); s.hp = s.maxHp; s.crew = s.maxCrew; } // at the very start the ship is as KIND says
     const p = ports[state.lastPort], b = findClearBerth(p.dx, p.dy, s, 60);
     s.x = b.x; s.y = b.y; s.a = Math.atan2(p.dy - p.y, p.dx - p.x);
   } else if (s.kind === 'trader') {

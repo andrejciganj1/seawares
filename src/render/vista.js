@@ -261,4 +261,4 @@ export function drawVista(g, view, w, h, hy, ships = []) {
 }
 
 /** Ships as the vista wants them. */
-export const asSeen = s => ({ x: s.x, y: s.y, a: s.a, kind: s.kind, sails: s.sailNow > 0.7 ? 2 : s.sailNow > 0.25 ? 1 : 0, bob: Math.sin(state.time * 1.6 + s.x) * 0.5 });
+export const asSeen = s => ({ x: s.x, y: s.y, a: s.a, kind: s.kind === 'player' && state.ship !== 'sloop' ? state.ship : s.kind, sails: s.sailNow > 0.7 ? 2 : s.sailNow > 0.25 ? 1 : 0, bob: Math.sin(state.time * 1.6 + s.x) * 0.5 });

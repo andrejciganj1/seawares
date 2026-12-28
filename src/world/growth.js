@@ -1,6 +1,6 @@
 // How ports develop. Trade raises a port's prosperity, raids on its merchants lower it, and everything else
 // (economy, buildings, roads, chart symbol) is derived from `town.dev`, so there is one number to reason about.
-import { GOODS, STAGES, NEEDS, LUXURIES } from '../config.js';
+import { GOODS, STAGES, NEEDS, LUXURIES, PURSE_CAP } from '../config.js';
 import { clamp } from '../util.js';
 
 const TRADE_MEMORY = 300, RAID_MEMORY = 420; // seconds until activity is mostly forgotten
@@ -16,12 +16,18 @@ const LUXURY_BONUS = 2.2;    // a luxury the port is asking for does more for it
 const PLENTY = 20;           // stock of a luxury at which nobody in the port goes without
 const UNREST = 0.3;          // share of its potential a rich port loses when it has no luxuries at all
 const MAX_WANTS = 4;
+const WORK_PULL = 1.6;       // steady trade drawn in by each building the player has paid for
+const PURSE_RATE = 0.35 / 60; // gold a trading house earns per second for each point of prosperity
+const THEATRE_CHEER = 0.6;   // comfort a theatre provides when there are no luxuries to be had
+/** Has the player paid for this building (see PATRON) here? */
+export const hasWork = (p, k) => !!p.town.works?.includes(k);
+const drawn = t => t.trade + (t.works?.length ?? 0) * WORK_PULL;
 export const PLAYER_WEIGHT = 4; // the player is one ship among a hundred, so their dealings count for more
 
 /** Starting state for a port: trade already matches its size, so nothing lurches when the voyage begins. */
 export function foundTown(size, luck) {
   const dev = (size === 1 ? 10 : size === 2 ? 40 : 64) + luck * 13;
-  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev), comfort: 1, fish: boatsFor(dev) * 2.4 });
+  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev), comfort: 1, fish: boatsFor(dev) * 2.4, works: [], purse: 0 });
 }
 /** Set trade to the level that would just keep the port at its present size. */
 export function settleTrade(t) {
@@ -37,7 +43,7 @@ export function stageFor(dev, current = -1) {
 }
 
 /** Where the port is heading if trade and raiding stay as they are. */
-export const outlook = t => 100 * t.trade / (t.trade + TRADE_HALF) / (1 + t.raid * RAID_BITE) * (1 - UNREST * refinement(t) * (1 - t.comfort));
+export const outlook = t => 100 * drawn(t) / (drawn(t) + TRADE_HALF) / (1 + t.raid * RAID_BITE) * (1 - UNREST * refinement(t) * (1 - t.comfort));
 /** How much the townspeople have come to expect luxuries, 0 to 1. */
 const refinement = t => clamp((t.dev - 30) / 45, 0, 1);
 /** Fishing boats a port can support. */
@@ -64,6 +70,7 @@ export function recordCatch(p) {
 }
 export function recordRaid(p, weight = 1) {
   if (p.pirate) return;
+  if (hasWork(p, 'battery')) weight /= 2;
   p.town.raid += weight;
   p.town.dev = Math.max(0, p.town.dev - RAID_SHOCK * weight);
 }
@@ -81,6 +88,8 @@ export function growTown(p, dt) {
   t.fish *= Math.exp(-dt / FISH_MEMORY);
   const lux = p.wants.filter(g => LUXURIES.includes(g));
   t.comfort = lux.length ? lux.reduce((sum, g) => sum + Math.min(1, p.stock[g] / PLENTY), 0) / lux.length : 1;
+  if (hasWork(p, 'theatre')) t.comfort = Math.max(t.comfort, THEATRE_CHEER);
+  if (hasWork(p, 'tradehouse')) t.purse = Math.min(PURSE_CAP, t.purse + t.dev * PURSE_RATE * dt);
   t.dev = clamp(t.dev + (outlook(t) - t.dev) * dt / GROW_TIME, 0, 100);
   t.peak = Math.max(t.dev, t.peak - RUIN_TIME * dt);
   const was = t.stage;
@@ -113,8 +122,8 @@ export function applyTown(p) {
       : g === 1 || g === 4 ? (size >= 2 ? 0.20 : 0.08)     // Shipyard materials
       : 0.03 + (p.wants.includes(g) ? 0.03 + 0.07 * taste : 0)); // Luxuries: the richer the port, the more it uses
   });
-  p.maxCrewPool = size === 1 ? 4 : size === 2 ? 10 : 18;
+  p.maxCrewPool = (size === 1 ? 4 : size === 2 ? 10 : 18) * (hasWork(p, 'theatre') ? 2 : 1);
   p.crewCost = size === 1 ? 22 : size === 2 ? 18 : 15;
-  const offers = clamp(p.founded.upgrades + size - p.founded.size, 0, p.upgradeOrder.length);
+  const offers = hasWork(p, 'drydock') ? p.upgradeOrder.length : clamp(p.founded.upgrades + size - p.founded.size, 0, p.upgradeOrder.length);
   if (p.upgrades?.length !== offers) p.upgrades = p.upgradeOrder.slice(0, offers);
 }

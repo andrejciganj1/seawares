@@ -1,6 +1,6 @@
-import { HARBOUR_R, KIND } from '../config.js';
+import { HARBOUR_R } from '../config.js';
 import { clamp, angDiff, dist } from '../util.js';
-import { ships, player } from '../state.js';
+import { ships, player, shipLen } from '../state.js';
 import { isLand } from '../world/terrain.js';
 import { findPath } from '../world/nav.js';
 import { ports, piratePorts, inHarbour } from '../world/ports.js';
@@ -11,13 +11,13 @@ import { newRoam, stepShip, planTrip } from './ships.js';
 function steerWithAvoidance(s, wantAngle, sailMax) {
   let avoid = 0, urgent = 0, slow = 1;
   const vx = Math.cos(s.a) * s.v, vy = Math.sin(s.a) * s.v;
-  const ls = KIND[s.kind].len;
+  const ls = shipLen(s);
   for (const o of ships) {
     if (o === s || o.dead) continue;
     const dx = o.x - s.x, dy = o.y - s.y;
     if (dx > 190 || dx < -190 || dy > 190 || dy < -190) continue;
     const d = Math.hypot(dx, dy);
-    const safeR = (ls + KIND[o.kind].len) * 1.5;
+    const safeR = (ls + shipLen(o)) * 1.5;
     if (d > safeR * 2.4) continue;
     const rvx = Math.cos(o.a) * o.v - vx, rvy = Math.sin(o.a) * o.v - vy;
     const rv2 = rvx * rvx + rvy * rvy;
