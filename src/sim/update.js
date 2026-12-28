@@ -1,9 +1,9 @@
-import { WORLD, TAU, BALL_DMG, GOODS, G, HULLS, STAGES, NEEDS, FOOD_CAP, WATER_CAP } from '../config.js';
+import { WORLD, TAU, BALL_DMG, GOODS, HULLS, STAGES, NEEDS, FOOD_CAP, WATER_CAP } from '../config.js';
 import { clamp } from '../util.js';
 import { state, ships, balls, parts, crates, player, keys, shipLen } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { ports, NP } from '../world/ports.js';
-import { growTown, hasWork } from '../world/growth.js';
+import { growTown, hasWork, runMarket } from '../world/growth.js';
 import { audio } from '../audio.js';
 import { ballCap, cargoUsed } from '../economy.js';
 import { playerFire } from '../input.js';
@@ -40,9 +40,7 @@ export function update(dt) {
   state.time += dt;
   state.windA += (Math.sin(state.time * 0.07) * 0.03 + Math.sin(state.time * 0.013 + 2) * 0.02) * dt;
   for (const p of ports) {
-    for (let g = 0; g < G; g++) {
-      p.stock[g] = clamp(p.stock[g] + (p.prodRate[g] - p.consRate[g]) * dt + (p.natural[g] - p.stock[g]) * 0.0012 * dt, 0, p.maxStock);
-    }
+    runMarket(p, dt);
     const moved = growTown(p, dt);
     if (moved && p.visited) toast(`${p.name} has ${moved > 0 ? 'grown into' : 'declined to'} ${STAGES[p.town.stage].n === 'Outpost' ? 'an' : 'a'} ${STAGES[p.town.stage].n}.${moved > 0 ? newWishes(p) : ''}`);
     const fed = clamp((p.stock[0] + p.stock[2]) / 120, 0.25, 1.4);

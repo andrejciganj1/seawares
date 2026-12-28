@@ -23,7 +23,8 @@ export const state = {
   anchorTarget: false,
   food: FOOD_CAP,
   water: WATER_CAP,
-  rum: 0, // drunk alongside the water, and good for morale
+  cask: 0, // drinks left in the open cask of rum; full ones are in the hold
+  ration: true, // may the crew drink the rum in the hold?
   ammo: 20,
   starveT: 0,
   lowProvWarnT: 0,

@@ -42,6 +42,11 @@ function landmark(b, lm) {
   else if (lm.type === 'lumber') { b.add(shape('shed'), x, y, z, { a }); for (let i = 0; i < 5; i++) { const q = at(-16, i * 3 - 6); b.box(...q, groundAt(...q), 16, 2.2, 2.2, a, [128, 84, 48]); } }
   else if (lm.type === 'mine') { b.add(shape('shed'), ...at(18, 8), groundAt(...at(18, 8)), { a }); b.add(PLANTS.crag[0], x, y, z, { scale: 1.7 }); b.box(...at(10, 0), z - 1, 6, 6, 9, a, [58, 44, 36]); }
   else if (lm.type === 'salt') for (let i = 0; i < 4; i++) { const q = at((i % 2) * 22 - 11, (i >> 1) * 15 - 7); b.box(...q, groundAt(...q) - 0.5, 20, 13, 1.6, a, [150, 130, 100]); b.box(...q, groundAt(...q) + 0.6, 18, 11, 0.8, a, i % 3 ? [246, 243, 232] : [208, 232, 228]); }
+  else if (lm.type === 'distillery') {
+    b.add(shape('warehouse'), x, y, z, { a, scale: 0.9 });
+    const q = at(20, -3); b.box(...q, groundAt(...q) - 1, 6, 6, 17, a, [158, 92, 70]); b.box(...q, groundAt(...q) + 15, 7, 7, 2, a, [110, 66, 54]);
+    for (let i = 0; i < 6; i++) { const o = at(-6 + (i % 3) * 6, 15 + (i > 2) * 5); b.box(...o, groundAt(...o), 3.6, 3.6, 4.4, a + i, [140, 88, 50]); }
+  }
   else if (lm.type === 'pearls') { b.add(shape('fisher', 0, 0), x, y, 0, { a }); for (let i = 0; i < 3; i++) b.box(x + Math.cos(i * 2.1) * 18, y + Math.sin(i * 2.1) * 18, -1, 2.4, 2.4, 3, i, [246, 236, 210]); }
 }
 

@@ -26,6 +26,10 @@ Richer ports are harder to please. An outpost asks for grain, salt and timber; a
 
 Small fishing boats work the waters around every lawful port, and there are more of them as it grows. Their catch makes food cheaper and spares the grain stores. They run for harbour when raiders come near, and sinking one makes you notorious.
 
+## Making rum
+
+Some goods are made from others. Low, warm islands grow sugar cane and sell its molasses. Distilleries in other, busier ports turn molasses into rum, with some timber for the fire and the barrels, much as molasses and lumber once crossed the seas between the Caribbean and New England. A distillery short of either slows down, so its rum grows scarce and dear and its molasses fetches a good price. The harbour screen says what it is waiting for.
+
 ## Quests
 
 The notice board in a tavern offers two or three quests at a time, and you can take on three at once. What is on it depends on the port: one that runs short of something asks for it, and one that suffers from raiders puts a price on a captain's head.
@@ -59,7 +63,7 @@ Defeating any ship and finishing a quest raise morale for a while, and losing sa
 | Short rations, hunger and thirst | Fill up in port |
 | Heavy storms | Sail out of them |
 
-Rum, sold with the provisions at 4 gold a measure, adds 12 for as long as there is some aboard. The crew drinks it alongside the water, so the water lasts longer, and lives on it when the water is gone.
+Rum in the hold adds 12. The crew drinks it alongside the water, so the water lasts longer, and lives on it when the water is gone. If you mean to sell it, choose *Keep it for sale* at the rum stand.
 
 The *Sailors* table in a tavern shows what is moving morale and by how much.
 
@@ -119,7 +123,7 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 | Path | What is there |
 |---|---|
 | `src/state.js` | Shared game state |
-| `src/world/` | Islands, ports, pathfinding, town plans (`town.js`) and how ports grow (`growth.js`) |
+| `src/world/` | Islands, ports, pathfinding, town plans (`town.js`), how ports grow (`growth.js`) and where goods are made from others (`industry.js`) |
 | `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`) and the update loop |
 | `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
 | `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |

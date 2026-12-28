@@ -14,8 +14,15 @@ export const GOODS = [
   { n: 'Grain', base: 10 }, { n: 'Timber', base: 14 }, { n: 'Salt', base: 18 },
   { n: 'Cloth', base: 30 }, { n: 'Iron', base: 38 }, { n: 'Tea', base: 45 },
   { n: 'Spice', base: 60 }, { n: 'Pearls', base: 120 },
+  { n: 'Molasses', base: 16 }, { n: 'Rum', base: 42 },
 ];
 export const G = GOODS.length;
+export const FIRST_GOODS = 8; // the goods the world was first generated with; later ones are settled in world/industry.js
+export const TIMBER = 1, MOLASSES = 8, RUM = 9;
+// Goods made from others: what one unit takes. Rum is distilled from molasses, and wood heats the still and makes the barrels.
+export const RECIPES = { [RUM]: { [MOLASSES]: 1, [TIMBER]: 0.15 } };
+export const MAKERS = { [RUM]: 'distillery' };
+export const CASK = 10; // drinks in one unit of rum
 export const PORT_NAMES = ['Saltmere', 'Coral Hollow', "Gull's Rest", 'Brinewick', 'Port Amberly', 'Tidewatch',
   'Marrow Bay', 'Kelp Landing', 'Stormhaven', 'Windlass', 'Pelican Quay', 'Lanternreach',
   'Driftwood Cove', 'Farwater', 'Oystergate', 'Mistral Point', 'Sandspur', 'Hightide', 'Anchorfall', 'Reefside'];
@@ -28,7 +35,7 @@ export const STAGES = [
 
 // What a port asks for as it develops: everyone needs food, towns need materials, rich ports want luxuries.
 // `stage` is the first stage (see STAGES) that asks for the good.
-export const NEEDS = [{ g: 0, stage: 0 }, { g: 2, stage: 0 }, { g: 1, stage: 0 }, { g: 3, stage: 1 }, { g: 4, stage: 2 },
+export const NEEDS = [{ g: 0, stage: 0 }, { g: 2, stage: 0 }, { g: 1, stage: 0 }, { g: 3, stage: 1 }, { g: 9, stage: 1 }, { g: 4, stage: 2 },
   { g: 5, stage: 2 }, { g: 6, stage: 3 }, { g: 7, stage: 3 }];
 export const LUXURIES = [3, 5, 6, 7]; // Cloth, Tea, Spice, Pearls
 
@@ -60,7 +67,6 @@ export const PATRON = {
 export const PURSE_CAP = 500; // most a trading house keeps aside for the player
 export const CONTRABAND = 8; // hold space taken by one lot of smuggled goods
 export const FOOD_CAP = 50, WATER_CAP = 50, FOOD_PRICE = 2, WATER_PRICE = 1, BALL_PRICE = 2;
-export const RUM_CAP = 25, RUM_PRICE = 4;
 export const UPG = {
   hull: { label: 'Reinforce hull (+40)', cost: 150, max: 2 },
   cannons: { label: 'Add cannons (+2)', cost: 200, max: 2 },

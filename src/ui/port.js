@@ -1,8 +1,8 @@
-import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, RUM_CAP, RUM_PRICE, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
+import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, RUM, CASK, MAKERS, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
-import { trend, missingLuxuries, fishSupply, hasWork } from '../world/growth.js';
+import { trend, missingLuxuries, fishSupply, hasWork, lacking } from '../world/growth.js';
 import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
 import { view3d } from '../render/view3d.js';
@@ -13,7 +13,7 @@ import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
 import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
-import { buyGoods, sellGoods, hireCrew, buyFood, replaceFood, buyWater, buyRum, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
+import { buyGoods, sellGoods, hireCrew, buyFood, replaceFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
 import { toast } from './toast.js';
 
 const panel = $('panel');
@@ -142,7 +142,8 @@ export function growthReport(p) {
   const short = missingLuxuries(p).map(g => GOODS[g].n.toLowerCase()), list = short.length > 1 ? `${short.slice(0, -1).join(', ')} and ${short.at(-1)}` : short[0];
   const wishes = short.length ? ` ${t.dev > 45 ? 'Its wealthy citizens are' : 'The people are'} short of ${list}, which holds the port back.` : '';
   const fish = fishSupply(t) > 0.6 ? ' Good fishing keeps food cheap.' : '';
-  return `${way} ${trade} and ${raids}.${wishes}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
+  const works = p.produces.filter(g => MAKERS[g]).map(g => { const i = lacking(p, g); return i === null ? ` The ${MAKERS[g]} is busy.` : ` The ${MAKERS[g]} is short of ${GOODS[i].n.toLowerCase()}.`; }).join('');
+  return `${way} ${trade} and ${raids}.${wishes}${works}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
 }
 const ROOM_MS = 1000 / 31;
 let roomDrawn = -1e9;
@@ -193,11 +194,10 @@ export function renderPortPanel() {
       drawer = `<h3>Provisions Stand</h3>
         <div class="trade-row">
           <div><div class="sub" style="margin:0" data-k="provInfo"></div>
-            <div class="sub" style="margin:2px 0 0">Rum (${RUM_PRICE}g, at most ${RUM_CAP} aboard) makes the water last longer and keeps the crew cheerful as long as there is some aboard.</div></div>
+            <div class="sub" style="margin:2px 0 0">Rum from the market makes the water last longer and keeps the crew cheerful.</div></div>
           <div>
             <button data-act="prov" data-p="food" data-n="10" data-k="food10"></button>
             <button data-act="prov" data-p="water" data-n="10">+10 Water (${10 * WATER_PRICE}g)</button>
-            <button data-act="rum" data-n="10">+10 Rum (${10 * RUM_PRICE}g)</button>
             <button data-act="freshFood" data-k="freshFood" hidden></button>
             <button data-act="prov" data-p="all" data-n="999" data-k="resupply"></button>
           </div>
@@ -208,7 +208,9 @@ export function renderPortPanel() {
       const buyBtns = p.pirate ? '' : `<button data-act="buy" data-g="${state.marketSel}" data-n="1">Buy 1</button><button data-act="buy" data-g="${state.marketSel}" data-n="10">Buy 10</button><button data-act="buy" data-g="${state.marketSel}" data-n="999">Buy Max</button> &nbsp;`;
       drawer = `<h3>${g.n} Stand · ${tag}</h3>
         <div class="trade-row">
-          <div class="sub" style="margin:0" data-k="standInfo"></div>
+          <div><div class="sub" style="margin:0" data-k="standInfo"></div>${state.marketSel === RUM ? `
+            <div class="sub" style="margin:2px 0 0">${state.ration ? `Your crew drinks from the rum in your hold, about one every ${Math.round(CASK / (16 * 0.014 * 0.25) / 60)} minutes at sea. It cheers them and spares the water.` : 'The rum in your hold is cargo. The crew only touches it if the water runs out.'}
+            <button data-act="ration">${state.ration ? 'Keep it for sale' : 'Let the crew drink'}</button></div>` : ''}</div>
           <div>
             ${buyBtns}<button data-act="sell" data-g="${state.marketSel}" data-n="1">Sell 1</button><button data-act="sell" data-g="${state.marketSel}" data-n="10">Sell 10</button><button data-act="sell" data-g="${state.marketSel}" data-n="999">Sell All</button>
           </div>
@@ -316,7 +318,6 @@ export function renderPortPanel() {
         <span>Shot: <b data-k="ammo"></b></span>
         <span>Food: <b data-k="food"></b></span>
         <span>Water: <b data-k="water"></b></span>
-        <span>Rum: <b data-k="rum"></b></span>
       </div>
       <div class="p-actions">
         ${backBtn}
@@ -379,7 +380,6 @@ export function refreshPanel() {
     cells.water.textContent = `${Math.floor(state.water)} / ${WATER_CAP}`;
     cells.water.className = drink() < WATER_CAP * 0.2 ? 'warn' : '';
   }
-  if (cells.rum) cells.rum.textContent = Math.ceil(state.rum);
   if (state.portTab === 'market') {
     if (state.marketSel === 'prov') {
       const fp = foodPrice(p), fNeed = Math.ceil(FOOD_CAP - state.food), wNeed = Math.ceil(WATER_CAP - state.water);
@@ -505,8 +505,9 @@ panel.addEventListener('click', e => {
     return renderPortPanel();
   } else if (act === 'hire') {
     if (hireCrew(p, n) > 0) audio.coin(false);
-  } else if (act === 'rum') {
-    if (buyRum(n) > 0) audio.coin(false);
+  } else if (act === 'ration') {
+    state.ration = !state.ration;
+    renderPortPanel(); return;
   } else if (act === 'payOwed') {
     if (payOwed() > 0) { audio.coin(false); toast(state.owed ? `You still owe the crew ${state.owed} gold.` : 'The crew has been paid in full.'); }
   } else if (act === 'freshFood') {

@@ -1,11 +1,11 @@
-import { WORLD, TAU, N_TRADERS, N_RAIDERS, N_WARDENS, G, KIND } from '../config.js';
+import { WORLD, TAU, N_TRADERS, N_RAIDERS, N_WARDENS, G, KIND, RECIPES } from '../config.js';
 import { clamp, angDiff } from '../util.js';
 import { rnd } from '../random.js';
 import { ships, state, player, setPlayer, storms } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
 import { pointFree, findPath } from '../world/nav.js';
 import { ports, lawfulPorts, piratePorts, route, inHarbour } from '../world/ports.js';
-import { appeal, recordTrade, settleTrade } from '../world/growth.js';
+import { supply, appeal, recordTrade, settleTrade } from '../world/growth.js';
 import { fitOut } from '../trade.js';
 import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
@@ -161,10 +161,22 @@ export function stepShip(s, dt, turn, sail) {
   if (s.wakeT <= 0 && Math.abs(s.v) > 15) { s.wakeT = 0.12; s.wake.push(s.x - c * 10, s.y - sn * 10); if (s.wake.length > 26) s.wake.splice(0, 2); }
   else if (Math.abs(s.v) <= 15 && s.wake.length && s.wakeT <= 0) { s.wakeT = 0.12; s.wake.splice(0, 2); }
 }
+const CONTRACT = 0.35; // share of merchants leaving a producer of ingredients who work for a workshop that needs them
+/** A workshop short of something port `p` makes, and what: they are supplied by contract, as cheap goods would lose out to luxuries. */
+function contract(p) {
+  if (Math.random() >= CONTRACT) return null;
+  let found = null, need = 0.1;
+  for (const g in RECIPES) for (const i in RECIPES[g]) if (p.produces.includes(+i) && p.stock[i] > 20) for (const d of lawfulPorts) {
+    const dp = ports[d], want = dp.produces.includes(+g) && dp !== p ? (1 - Math.min(1, dp.stock[i] / 60)) * (0.6 + Math.random() * 0.4) : 0;
+    if (want > need) { need = want; found = { d, g: +i }; }
+  }
+  return found;
+}
 export function planTrip(s) {
-  const p = ports[s.port];
+  const p = ports[s.port], job = contract(p);
   let best = -1, bestG = -1, bestD = -1;
-  for (let k = 0; k < 6; k++) {
+  if (job) { best = 1; bestG = job.g; bestD = job.d; }
+  else for (let k = 0; k < 6; k++) {
     const d = lawfulPorts[Math.floor(Math.random() * lawfulPorts.length)];
     if (d === s.port) continue;
     const dp = ports[d], len = Math.hypot(dp.dx - p.dx, dp.dy - p.dy);

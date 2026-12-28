@@ -1,5 +1,5 @@
 import { state, ships, storms, crates, balls, parts, upg, player } from './state.js';
-import { STAGES, HULLS, PATRON } from './config.js';
+import { STAGES, HULLS, PATRON, FIRST_GOODS, G } from './config.js';
 import { ports } from './world/ports.js';
 import { applyTown } from './world/growth.js';
 import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
@@ -40,7 +40,7 @@ function isValid(d) {
       && STATE_KEYS.every(k => typeof d.state[k] === typeof state[k])
       && d.ports.length === ports.length && d.state.docked < ports.length
       && d.ports.every(p => !p.town || TOWN_KEYS.every(k => Number.isFinite(p.town[k])) && !!STAGES[p.town.stage])
-      && d.ports.every((p, i) => p.stock.length === ports[i].stock.length && p.stock.every(Number.isFinite))
+      && d.ports.every(p => p.stock.length >= FIRST_GOODS && p.stock.length <= G && p.stock.every(Number.isFinite))
       && d.ships.length === ships.length
       && d.ships.every((s, i) => s.kind === ships[i].kind && [s.x, s.y, s.a, s.v, s.hp].every(Number.isFinite))
       && (d.ship === undefined || Object.hasOwn(HULLS, d.ship))
@@ -62,6 +62,9 @@ export function restore(d) {
   state.ship = d.ship ?? 'sloop';
   Object.assign(state, CREW_START, d.crew && pick({ ...CREW_START, ...d.crew }, Object.keys(CREW_START)), { moraleWarned: false }); // older saves lack some or all of it
   for (const k in upg) upg[k] = d.upg[k];
+  // Older saves lack the goods added since
+  d.ports.forEach((p, i) => { p.stock = ports[i].natural.map((n, g) => p.stock[g] ?? n); });
+  d.ships.forEach(s => { s.cargo = Array.from({ length: G }, (_, g) => s.cargo?.[g] ?? 0); });
   d.ports.forEach((p, i) => {
     p.town = { ...ports[i].town, burnt: [], noted: p.town?.dev ?? ports[i].town.dev, ...p.town }; // older saves lack some or all of it
     Object.assign(ports[i], pick({ offers: null, offersAt: 0, ...p }, PORT_KEYS));

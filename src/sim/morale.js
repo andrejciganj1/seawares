@@ -1,6 +1,6 @@
 // How the crew feels (0-100), and the musician who lifts their spirits. At STEADY the ship handles as built; happier crews
 // trim the sails and work the guns faster, unhappy ones slower. Between events, morale drifts to where `restingMorale` puts it.
-import { FOOD_CAP, WATER_CAP } from '../config.js';
+import { FOOD_CAP, WATER_CAP, RUM, CASK } from '../config.js';
 import { clamp } from '../util.js';
 import { h2 } from '../random.js';
 import { state, player } from '../state.js';
@@ -22,9 +22,9 @@ export const FRESH_T = 150, ROTTEN_T = 360; // seconds at sea until food starts 
 const SICKENING = 0.3, SICKEN_T = 30;   // how stale food must be to make sailors ill, and how soon foul food does
 const HEAL_T = 45, SHORE_HEAL_T = 6;    // seconds for one sailor to recover
 const RUM_CHEER = 12, RUM_SHARE = 0.25; // what rum aboard adds to morale, and how much of the drinking is rum while there is water
-const FRESH_CREW = { rum: 0, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0 };
+const FRESH_CREW = { cask: 0, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0 };
 /** What a save keeps about the crew, as it is at the start of a voyage. */
-export const CREW_START = { morale: 60, musician: null, lastMusician: '', foodAge: 0, ...FRESH_CREW };
+export const CREW_START = { morale: 60, musician: null, lastMusician: '', foodAge: 0, ration: true, ...FRESH_CREW };
 const GRIEF = 4;                        // per sailor lost
 const STAY_T = 600;                     // seconds before a tavern's musician moves on and another may turn up
 const LOW = 38, RECOVERED = 46;
@@ -45,14 +45,19 @@ export const staleness = () => state.food > 0 ? clamp((state.foodAge - FRESH_T) 
 export const fitHands = s => s === player ? s.crew - state.sick : s.crew;
 export const wageBill = () => player.crew * WAGE;
 
-/** All there is to drink. */
-export const drink = () => state.water + state.rum;
-/** The crew drinks `n`: some of it rum, if there is any, and nothing but rum once the water is gone. */
+const rumAboard = () => state.cask + player.cargo[RUM] * CASK;
+/** All there is to drink. Thirsty sailors do not ask whether the rum was meant for sale. */
+export const drink = () => state.water + rumAboard();
+const merry = () => state.cask > 0 || state.ration && player.cargo[RUM] >= 1;
+/** The crew drinks `n`: some of it rum, if they get a ration, and nothing but rum once the water is gone. */
 export function quench(n) {
-  const had = state.rum, water = Math.min(state.water, state.rum > 0 ? n * (1 - RUM_SHARE) : n);
+  const water = Math.min(state.water, merry() ? n * (1 - RUM_SHARE) : n);
   state.water -= water;
-  state.rum = Math.max(0, state.rum - (n - water));
-  if (had > 0 && state.rum === 0) toast('The last of the rum is gone.');
+  let rum = Math.min(n - water, rumAboard());
+  if (rum <= 0) return;
+  while (rum > state.cask && player.cargo[RUM] >= 1) { player.cargo[RUM]--; state.cask += CASK; }
+  state.cask = Math.max(0, state.cask - rum);
+  if (rumAboard() < 1e-6) { state.cask = 0; toast('The last of the rum is gone.'); }
 }
 
 /** What is moving the crew's mood as things stand, as [reason, amount], beside the steady level they start from. */
@@ -60,7 +65,7 @@ export function influences() {
   const sea = state.docked < 0, list = [];
   const add = (why, n) => { n = Math.round(n); if (n) list.push([why, n]); };
   if (state.musician) add('music', LIFT);
-  if (state.rum > 0) add('rum', RUM_CHEER);
+  if (merry()) add('rum', RUM_CHEER);
   add('too much fighting', -Math.max(0, state.weary - WEARY_FROM) * 0.4);
   if (state.owed) add('unpaid wages', -Math.min(40, 15 * state.owed / wageBill()));
   add('sickness', -Math.min(30, 60 * state.sick / player.crew));

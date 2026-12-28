@@ -56,7 +56,7 @@ test('ports ask for what they lack, and hunt raiders when they are raided', () =
   assert.ok(share('hunt') > calm * 1.5);
   p.wants.forEach(g => { p.stock[g] = 1; });
   assert.ok(share('relief') > 60);
-  p.stock.splice(0, 8, ...stock); p.town.raid = raid;
+  p.stock = stock; p.town.raid = raid;
 });
 test('a letter pays on arrival, and is lost when late or when the ship sinks', () => {
   let q = take('letter');

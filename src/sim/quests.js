@@ -83,7 +83,7 @@ const make = {
     return { to, reward: tidy(170 + sailing(from, to) * 0.03) };
   },
   plunder() {
-    const good = pick([3, 5, 6, 7]), qty = clamp(Math.round(450 / GOODS[good].base), 4, 15);
+    const good = pick([3, 5, 6, 7, 9]), qty = clamp(Math.round(450 / GOODS[good].base), 4, 15);
     return { good, qty, reward: tidy(GOODS[good].base * qty * 1.45 + 50) };
   },
   prey() {
