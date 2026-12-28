@@ -1,8 +1,11 @@
 // Fetches the 3D world before the voyage begins. If this browser cannot draw it, the player is told instead of facing an empty sea.
 import { state } from '../state.js';
 
-/** `sea()` draws the view while sailing; `vista(…)` draws the world from eye level, for the spyglass and the harbour. */
-export const view3d = { sea: null, vista: null };
+/**
+ * `sea()` draws the view while sailing and `chart()` the chart on its table. `vista(…)` draws the world from eye level, for the
+ * spyglass and the harbour, and `room(canvas, name, port)` the market, tavern or shipyard.
+ */
+export const view3d = { sea: null, chart: null, vista: null, room: null };
 
 /** Resolves to whether the 3D world is ready. Tests, which have no graphics, put a stand-in in SEAWARES_VIEW. */
 export async function loadView() {

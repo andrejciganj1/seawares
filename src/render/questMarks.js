@@ -42,16 +42,17 @@ export function drawQuestsAtSea(visible, place) {
   }
 }
 /** On the chart, whose top left corner is (x, y) and which shows a unit of the world as `sc` pixels. */
-export function drawQuestsOnChart(x, y, sc) {
+/** On the chart. `place` turns a spot in the world into one on screen. */
+export function drawQuestsOnChart(place) {
   const at = new Map();
   for (const q of state.quests) {
     const t = questTarget(q);
     if (!t) continue;
-    if (q.kind === 'treasure') { cross(x + t.x * sc, y + t.y * sc, 7, 2.6); continue; }
+    if (q.kind === 'treasure') { cross(...place(t.x, t.y), 7, 2.6); continue; }
     const o = t.port ?? t, n = at.get(o) ?? 0, side = Math.min(1, n);
     at.set(o, n + 1);
-    const px = x + o.x * sc, py = y + o.y * sc;
-    if (t.port) drawSeal(ctx, px + 32 + side * 17 * n, py + 2, 7.5);
+    const [px, py] = place(o.x, o.y);
+    if (t.port) drawSeal(ctx, px + 38 + side * 17 * n, py + 2, 7.5);
     else {
       drawSeal(ctx, px, py, 6.5);
       ctx.font = 'italic bold 11px Georgia'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = PAPER; ctx.fillStyle = '#8c1a12';

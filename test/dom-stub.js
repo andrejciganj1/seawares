@@ -29,7 +29,7 @@ export function installDom({ search = '?seed=42', randomSeed = 1 } = {}) {
   let r = randomSeed;
   Math.random = () => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return r / 0x80000000; };
   const g = {
-    SEAWARES_VIEW: { sea: noop, vista: () => ({ project: () => [0, 0, 1] }) },
+    SEAWARES_VIEW: { sea: noop, chart: noop, room: noop, vista: () => ({ project: () => [0, 0, 1] }) },
     window: globalThis, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1,
     document: { getElementById: id => elements[id] ??= element(), createElement: element, activeElement: null, body: { classList: { toggle: noop } }, addEventListener: (t, f) => { (listeners[t] ??= []).push(f); }, visibilityState: 'visible' },
     location: { search, pathname: '/', href: '', assign(u) { this.href = u; } },

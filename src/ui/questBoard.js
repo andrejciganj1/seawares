@@ -11,21 +11,6 @@ const compass = (a, b) => COMPASS[(Math.round(Math.atan2(b.y - a.y, b.x - a.x) /
 const leagues = t => Math.max(1, Math.round(Math.hypot(t.x - player.x, t.y - player.y) / LEAGUE));
 const count = n => `${n} league${n === 1 ? '' : 's'}`;
 
-/** The board on the tavern wall, inked like the painting around it, with one notice for each quest on offer. */
-export function boardPicture(pi) {
-  const n = offersAt(pi).length, ink = 'stroke="#36220f" stroke-linejoin="round"';
-  const notice = (x, y, turn, i) => i >= n ? '' : `<g transform="translate(${x} ${y}) rotate(${turn})">
-    <path d="M0 1 L33 0 L34 41 Q26 44 18 42 T1 43 Z" fill="#ecd9b0" ${ink} stroke-width="1.4"/>
-    <path d="M6 9 H28 M6 15 H25 M6 21 H28 M6 27 H20" stroke="#7a5a38" stroke-width="1.5" fill="none"/>
-    <circle cx="26" cy="34" r="4.6" fill="#a82a1e" ${ink} stroke-width="1"/><circle cx="17" cy="3" r="2" fill="#4a3a2a"/></g>`;
-  return `<svg class="board" viewBox="0 0 150 92" aria-hidden="true">
-    <path d="M40 14 L75 1 L110 14" fill="none" stroke="#2a1a0d" stroke-width="2"/>
-    <path d="M4 14 L146 12 L147 87 L3 89 Z" fill="#6b4727" ${ink} stroke-width="2.4"/>
-    <path d="M11 21 L139 20 L140 80 L10 82 Z" fill="#a67c4b" ${ink} stroke-width="1.4"/>
-    <path d="M12 38 Q70 34 139 39 M11 60 Q80 64 139 58" stroke="rgba(70,42,20,0.4)" fill="none"/>
-    ${notice(17, 27, -4, 0)}${notice(59, 29, 2, 1)}${notice(100, 26, 5, 2)}</svg>`;
-}
-
 function deadline(q) {
   const t = q.until ? timeLeft(q) : q.time;
   return t === undefined || t === null ? '' : `${clock(t)}${q.until ? ' left' : ' to get there'}`;

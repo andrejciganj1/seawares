@@ -1,8 +1,8 @@
-// Every building and ship as a small inked 3D model. The sea map, chart, spyglass and harbour all draw these,
-// each through its own camera, so a town looks like the same place wherever it is seen from.
+// Every building and ship as a small 3D model. The sea, chart, spyglass and harbour all draw these, each through its
+// own camera, so a town looks like the same place wherever it is seen from.
 // Model space: x along the street, y towards the back, z up, in world px. A model is a list of convex parts.
 import { TAU } from '../config.js';
-import { WALLS, ROOFS, THATCH, SLATE, STONE, TIMBER, DARK, COVE_WALLS, COVE_ROOFS, FLAG, INK, lit, rgb, mix } from './style.js';
+import { WALLS, ROOFS, THATCH, SLATE, STONE, TIMBER, DARK, COVE_WALLS, COVE_ROOFS, FLAG, INK, mix } from './style.js';
 
 const GOLD = [232, 190, 98]; // the player's colours
 const WINDOW = [84, 70, 66], GLOW = [250, 206, 118];
@@ -211,66 +211,4 @@ export function model(type, v = 0, level = 0, cove = false) {
     cache.set(key, m);
   }
   return m;
-}
-
-/**
- * Draw a model standing at `at` = {x, y, z, a}. `cam.project(x, y, z)` gives screen [x, y]; `cam.eye` is either
- * a position (perspective) or, with `cam.parallel`, a direction towards the viewer. `haze` fades it into the air.
- */
-export function drawModel(g, m, at, cam, { haze = 0, hazeCol = [226, 218, 196], ink = 1 } = {}) {
-  const c = Math.cos(at.a), s = Math.sin(at.a), z0 = at.z ?? 0, e = cam.eye;
-  const depth = p => {
-    const x = at.x + p.c[0] * c - p.c[1] * s, y = at.y + p.c[0] * s + p.c[1] * c, z = z0 + p.c[2];
-    return cam.parallel ? x * e[0] + y * e[1] + z * e[2] : -((x - e[0]) ** 2 + (y - e[1]) ** 2 + (z - e[2]) ** 2);
-  };
-  const order = m.map(p => [depth(p), p]).sort((a, b) => a[0] - b[0]);
-  g.lineJoin = 'round'; g.lineWidth = ink;
-  for (const [, p] of order) for (const f of p.f) {
-    let n = [f.n[0] * c - f.n[1] * s, f.n[0] * s + f.n[1] * c, f.n[2]];
-    const w = f.pts.map(([x, y, z]) => [at.x + x * c - y * s, at.y + x * s + y * c, z0 + z]), q = w[0];
-    const facing = cam.parallel ? n[0] * e[0] + n[1] * e[1] + n[2] * e[2] : n[0] * (e[0] - q[0]) + n[1] * (e[1] - q[1]) + n[2] * (e[2] - q[2]);
-    if (facing <= 0) { if (!f.flat) continue; n = n.map(k => -k); }
-    g.beginPath();
-    for (let i = 0; i < w.length; i++) { const [sx, sy] = cam.project(...w[i]); if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); }
-    g.closePath();
-    g.fillStyle = rgb(mix(lit(f.col, n), hazeCol, haze)); g.fill();
-    if (ink > 0 && f.ink) { g.strokeStyle = rgb(mix(INK, hazeCol, haze), 0.72); g.stroke(); }
-  }
-}
-
-// --- Bird's-eye sprites, for the sea map and the chart ---
-const RES = 3, ANGLES = 32;
-const bird = { parallel: true, eye: [0, 0.7, 1], project: (x, y, z) => [x, y - z * 0.72] };
-const sprites = new Map();
-/** A model pre-drawn from above. Returns { canvas, half, rise }, sized in world px. */
-export function sprite(type, v, level, cove, a) {
-  const ai = ((Math.round(a / TAU * ANGLES) % ANGLES) + ANGLES) % ANGLES, key = `${type}|${v}|${level}|${cove}|${ai}`;
-  let s = sprites.get(key);
-  if (s) return s;
-  const m = model(type, v, level, cove), at = { x: 0, y: 0, a: ai / ANGLES * TAU };
-  let half = 4, top = 4;
-  for (const p of m) for (const f of p.f) for (const q of f.pts) { half = Math.max(half, Math.hypot(q[0], q[1]) + 3); top = Math.max(top, q[2]); }
-  half += top * 0.45;
-  const rise = top * 0.72;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(half * 2 * RES); canvas.height = Math.ceil((half * 2 + rise) * RES);
-  const g = canvas.getContext('2d');
-  g.setTransform(RES, 0, 0, RES, half * RES, (half + rise) * RES);
-  // Cast shadow: each face pushed along the sunlight on to the ground
-  const c = Math.cos(at.a), sn = Math.sin(at.a);
-  g.fillStyle = '#000';
-  for (const p of m) for (const f of p.f) {
-    g.beginPath();
-    f.pts.forEach(([x, y, z], i) => g[i ? 'lineTo' : 'moveTo'](x * c - y * sn + z * 0.5, x * sn + y * c + z * 0.24));
-    g.closePath(); g.fill();
-  }
-  g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(38, 36, 52, 0.34)'; g.fillRect(-half, -half - rise, half * 2, half * 2 + rise);
-  g.globalCompositeOperation = 'source-over';
-  drawModel(g, m, at, bird, { ink: 0.45 });
-  sprites.set(key, s = { canvas, half, rise });
-  return s;
-}
-export function drawSprite(g, type, x, y, a = 0, { v = 0, level = 0, cove = false, scale = 1 } = {}) {
-  const s = sprite(type, v, level, cove, a);
-  g.drawImage(s.canvas, x - s.half * scale, y - (s.half + s.rise) * scale, s.half * 2 * scale, (s.half * 2 + s.rise) * scale);
 }

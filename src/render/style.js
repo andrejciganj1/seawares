@@ -1,4 +1,4 @@
-// The game's one visual style: ink outlines over warm watercolour, lit by late sun from the north-west.
+// The game's one visual style: warm, plain colours lit by late sun from the north-west.
 // Every view (sea, chart, spyglass, harbour) takes its colours from here.
 import { clamp } from '../util.js';
 
@@ -12,14 +12,6 @@ export const COVE_WALLS = [[122, 94, 66], [106, 82, 60]], COVE_ROOFS = [[92, 68,
 export const FLAG = [196, 58, 42];
 
 export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-export const rgb = (c, alpha = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${alpha})`;
-export const LIGHT = [-0.62, -0.28, 0.73];
-/** Sunlit sides turn warmer, shaded sides cooler, as in the port paintings. */
-export function lit(c, n) {
-  const d = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2], k = 0.77 + 0.31 * Math.max(0, d);
-  return [c[0] * k + Math.max(0, d) * 10, c[1] * k, c[2] * (k + 0.05)];
-}
-
 const LAND = [[0.18, [226, 200, 146]], [0.215, [238, 216, 162]], [0.25, [196, 192, 118]], [0.33, [146, 168, 88]],
   [0.5, [96, 136, 76]], [0.66, [110, 130, 86]], [0.8, [166, 150, 122]], [1, [212, 196, 166]]];
 /** Colour of the ground at a height (0.18 is the waterline). */

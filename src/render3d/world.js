@@ -12,14 +12,13 @@ import { ctx, W, H, zoom, canvas } from '../render/canvas.js';
 import { HAZE, mix } from '../render/style.js';
 import { drawQuestsAtSea } from '../render/questMarks.js';
 import { drawWeather, drawWind } from '../render/overlay.js';
+import { R, fit, skyDome, cloudTexture } from './renderer.js';
 import { shapeGeometry } from './geometry.js';
 import { makeWater } from './water.js';
 import { tendDrift } from './drift.js';
 import { Island, groundAt, solid, along } from './land.js';
 import { Puffs, Ribbons, Swarm } from './effects.js';
 
-const R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), haze = new THREE.Color();
 scene.fog = new THREE.Fog(0, 900, 2400);
 const sun = new THREE.DirectionalLight(0xffffff, 3), sky = new THREE.HemisphereLight(new THREE.Color().setRGB(0.75, 0.84, 0.93, THREE.SRGBColorSpace), new THREE.Color().setRGB(0.67, 0.59, 0.46, THREE.SRGBColorSpace), 1.9);
@@ -35,21 +34,9 @@ const gulls = (() => { // two wings meeting at the body; flapping stretches them
 })();
 scene.add(gulls.mesh, sea, puffs.points, ribbons.mesh, people.mesh, shot.mesh, chests.mesh);
 
-// The sky, seen only by the level cameras: a warm horizon, blue above, and slow watercolour clouds
-const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { time: { value: 0 }, gloom: { value: 0 } },
-  vertexShader: 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = vec4(p.xy, p.w * .999, p.w); }',
-  fragmentShader: `varying vec3 d; uniform float time, gloom;
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.7, 78.2))) * 4375.5); }
-    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-    void main() { vec3 n = normalize(d); float y = max(0., n.y);
-      vec3 c = mix(vec3(.93, .87, .76), vec3(.86, .88, .80), smoothstep(0., .07, y)); c = mix(c, vec3(.47, .69, .79), smoothstep(.03, .36, y));
-      vec2 q = n.xz / (y + .22) * 1.6 + time * .004; float k = noise(q) * .6 + noise(q * 2.3 + 4.) * .3 + noise(q * 5.) * .1;
-      c = mix(c, vec3(1., .97, .90), smoothstep(.46, .66, k) * .75 * smoothstep(.0, .08, y));
-      gl_FragColor = vec4(mix(c, vec3(.36, .41, .47), gloom * .75), 1.); }` }));
-dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
+const dome = skyDome(); scene.add(dome);
 
 // Storms are banks of dark cloud, looked down on from above and up at from the deck
-const cloudTexture = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 63); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.55, 'rgba(255,255,255,.6)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
 const banks = [], bank = () => Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture, color: 0x3a4250, transparent: true, depthWrite: false, fog: false })); s.renderOrder = 6; scene.add(s); return s; });
 
 // --- What is on the map
@@ -141,10 +128,9 @@ function drawStorms(x, y, above) {
 
 // --- Cameras
 const cam = new THREE.PerspectiveCamera(), aim = new THREE.Vector3();
-let bw = 0, bh = 0;
 function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, lens, px, night = 0 }) {
   const cw = Math.round(w * px), ch = Math.round(h * px);
-  if (cw !== bw || ch !== bh) { R.setPixelRatio(1); R.setSize(cw, ch, false); bw = cw; bh = ch; }
+  fit(cw, ch);
   for (const k of [puffs, ribbons, people, shot, chests, gulls]) k.begin();
   tendLand(x, y, reach); drawFleet(list, x, y, reach); drawLife(x, y, reach); drawStorms(x, y, !level);
   for (const k of [puffs, ribbons, people, shot, chests, gulls]) k.end();
@@ -224,4 +210,6 @@ function vista3d(g, view, w, h, hy, list) {
   return { a: view.a, f, eye: [view.x, view.y, view.z], project(x, y, z) { const dx = x - view.x, dy = y - view.y, d = Math.max(4, dx * ca + dy * sa); return [w / 2 + (dy * ca - dx * sa) / d * f, hy + (view.z - z) / d * f, d]; } };
 }
 export { sea3d as sea, vista3d as vista };
+export { drawRoom as room } from './rooms.js';
+export { drawTable as chart } from './table.js';
 export const inspect = () => ({ ...R.info.render, islands: built.size, geometries: R.info.memory.geometries });
