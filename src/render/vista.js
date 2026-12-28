@@ -9,6 +9,7 @@ import { ports } from '../world/ports.js';
 import { afloat } from '../sim/fishing.js';
 import { model, drawModel, drawFromAfar } from './models.js';
 import { standing } from './towns.js';
+import { view3d } from './view3d.js';
 import { STEP } from '../world/town.js';
 import { ground, lit, mix, rgb, HAZE, INK, TIMBER, STONE } from './style.js';
 
@@ -86,6 +87,7 @@ function sea(g, w, h, hy, cam) {
  * `ships` are { x, y, a, kind, sails, bob }. Returns the camera so callers can place labels in the scene.
  */
 export function drawVista(g, view, w, h, hy, ships = []) {
+  if (view3d.on) return view3d.vista(g, view, w, h, hy, ships);
   const f = w / 2 / Math.tan(view.fov / 2), ca = Math.cos(view.a), sa = Math.sin(view.a);
   const cam = { a: view.a, f, eye: [view.x, view.y, view.z],
     project(x, y, z) {
@@ -261,4 +263,4 @@ export function drawVista(g, view, w, h, hy, ships = []) {
 }
 
 /** Ships as the vista wants them. */
-export const asSeen = s => ({ x: s.x, y: s.y, a: s.a, kind: s.kind === 'player' && state.ship !== 'sloop' ? state.ship : s.kind, sails: s.sailNow > 0.7 ? 2 : s.sailNow > 0.25 ? 1 : 0, bob: Math.sin(state.time * 1.6 + s.x) * 0.5 });
+export const asSeen = s => ({ ref: s, x: s.x, y: s.y, a: s.a, kind: s.kind === 'player' && state.ship !== 'sloop' ? state.ship : s.kind, sails: s.sailNow > 0.7 ? 2 : s.sailNow > 0.25 ? 1 : 0, bob: Math.sin(state.time * 1.6 + s.x) * 0.5 });

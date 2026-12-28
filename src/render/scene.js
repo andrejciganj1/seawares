@@ -14,6 +14,8 @@ import { cloudSpr, stormSpr, puffSpr, flashSpr } from './sprites.js';
 import { drawTownGround, drawTown, drawTownName } from './towns.js';
 import { drawQuestsAtSea } from './questMarks.js';
 import { drawSpyglass } from './spyglass.js';
+import { drawWeather, drawWind } from './overlay.js';
+import { view3d } from './view3d.js';
 
 let table = null;
 function drawChartTable() {
@@ -34,9 +36,10 @@ function drawChartTable() {
 
 export function render() {
   const vx0 = player.x - W / 2 / zoom, vy0 = player.y - H / 2 / zoom, vw = W / zoom, vh = H / zoom;
-  tendIslands(vx0, vy0, vw, vh);
+  if (!view3d.on) tendIslands(vx0, vy0, vw, vh);
   if (state.showMap) return drawChartTable(); // the chart and spyglass fill the view, so there is no need to paint the sea behind them
   if (state.spyglass) { ctx.fillStyle = '#12242e'; ctx.fillRect(0, 0, W, H); drawSpyglass(); return; }
+  if (view3d.on) return view3d.sea();
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-player.x, -player.y);
 
@@ -189,22 +192,6 @@ export function render() {
   }
   ctx.restore();
 
-  // screen-space storm gloom (approaching & inside) & lightning flash
-  if (state.stormDark > 0.01) {
-    ctx.fillStyle = `rgba(6, 12, 22, ${(state.stormDark * 0.48).toFixed(3)})`;
-    ctx.fillRect(0, 0, W, H);
-  }
-  if (state.lightningA > 0.01) {
-    ctx.fillStyle = `rgba(225, 240, 255, ${(state.lightningA * 0.48).toFixed(3)})`;
-    ctx.fillRect(0, 0, W, H);
-  }
-
-  // wind compass
-  const cx = W - 60, cy = 60;
-  ctx.fillStyle = 'rgba(20,30,40,0.72)'; ctx.beginPath(); ctx.arc(cx, cy, 40, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(244,234,210,0.4)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(state.windA);
-  ctx.fillStyle = '#f4ead2'; ctx.beginPath(); ctx.moveTo(28, 0); ctx.lineTo(8, -9); ctx.lineTo(8, -3); ctx.lineTo(-26, -3); ctx.lineTo(-26, 3); ctx.lineTo(8, 3); ctx.lineTo(8, 9); ctx.closePath(); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#f4ead2'; ctx.font = '12px Georgia'; ctx.textAlign = 'center'; ctx.fillText('Wind', cx, cy + 56);
+  drawWeather();
+  drawWind(state.windA);
 }

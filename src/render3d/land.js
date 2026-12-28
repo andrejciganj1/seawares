@@ -1,0 +1,158 @@
+// Islands and the towns on them. An island is built once when it comes near; its town is rebuilt whenever something in it changes,
+// and whatever changed is shown rising, or catching fire, before it settles into the rest.
+import * as THREE from '../../vendor/three/three.module.js';
+import { h2, vnoise } from '../random.js';
+import { mix, ground } from '../render/style.js';
+import { sampleHf } from '../world/terrain.js';
+import { hasWork } from '../world/growth.js';
+import { Batch, shape, shapeGeometry, linear, PLANTS } from './geometry.js';
+
+const SEA = 0.18, RELIEF = 150, STEP = 6;
+export const heightAt = (x, y) => (sampleHf(x, y) - SEA) * RELIEF;
+export const groundAt = (x, y) => Math.max(0, heightAt(x, y));
+export const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
+const place = b => { const m = new THREE.Mesh(b.geometry(), solid); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m; };
+
+function terrain(is) {
+  const R = is.r * 1.3, n = Math.ceil(R * 2 / STEP), x0 = is.x - R, y0 = is.y - R, row = n + 1;
+  const pos = new Float32Array(row * row * 3), col = new Float32Array(row * row * 3), index = [];
+  for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= n; i++, k++) {
+    const x = x0 + i * STEP, y = y0 + j * STEP, h = sampleHf(x, y), wash = vnoise(x / 70, y / 70) - 0.5, dab = vnoise(x / 17, y / 15) - 0.5;
+    pos[k * 3] = x; pos[k * 3 + 1] = Math.max(-40, (h - SEA) * RELIEF); pos[k * 3 + 2] = y;
+    let c = h > SEA ? ground(h + wash * 0.05 + dab * 0.02) : mix([226, 204, 152], [66, 128, 132], Math.min(1, (SEA - h) * 5));
+    if (h > 0.25) c = mix(c, [112, 152, 74], 0.3 * Math.max(0, 1 - Math.max(0, h - 0.6) * 4));
+    col.set(linear(c.map(v => Math.max(0, Math.min(255, v + wash * 14 + dab * 8)))), k * 3);
+    if (i < n && j < n && h > -0.4) index.push(k, k + row, k + 1, k + 1, k + row, k + row + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(index); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, solid); m.receiveShadow = true; m.matrixAutoUpdate = false;
+  return m;
+}
+function plant(b, d) {
+  const kinds = PLANTS[d.type] ?? PLANTS.tree, r = h2(Math.round(d.x), Math.round(d.y));
+  b.add(kinds[Math.floor(r * kinds.length)], d.x, d.y, d.type === 'reef' ? -1 : heightAt(d.x, d.y) - 0.4, { a: r * 40, scale: d.s / (d.type === 'bush' ? 7 : 11) });
+}
+/** Mines, farms and the like, out in the country. */
+function landmark(b, lm) {
+  const { x, y, ang: a = 0 } = lm, z = groundAt(x, y), c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + u * c - v * s, y + u * s + v * c];
+  const rows = (w, d, n, colour, h = 2) => { for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const [px, py] = at((k - 1.5) * w / 4, (i - (n - 1) / 2) * d / n); b.box(px, py, groundAt(px, py) - 1, w / 4 + 0.2, d / n * 0.7, h + 1, a, colour); } };
+  if (lm.type === 'grain') { rows(56, 40, 8, [226, 188, 88], 3); b.add(shape('windmill'), x, y, z, { scale: 1.4 }); }
+  else if (lm.type === 'plantation') { rows(50, 32, 6, [84, 140, 66], 3.4); b.add(shape('shed'), ...at(34, 0), groundAt(...at(34, 0)), { a }); }
+  else if (lm.type === 'lumber') { b.add(shape('shed'), x, y, z, { a }); for (let i = 0; i < 5; i++) { const q = at(-16, i * 3 - 6); b.box(...q, groundAt(...q), 16, 2.2, 2.2, a, [128, 84, 48]); } }
+  else if (lm.type === 'mine') { b.add(shape('shed'), ...at(18, 8), groundAt(...at(18, 8)), { a }); b.add(PLANTS.crag[0], x, y, z, { scale: 1.7 }); b.box(...at(10, 0), z - 1, 6, 6, 9, a, [58, 44, 36]); }
+  else if (lm.type === 'salt') for (let i = 0; i < 4; i++) { const q = at((i % 2) * 22 - 11, (i >> 1) * 15 - 7); b.box(...q, groundAt(...q) - 0.5, 20, 13, 1.6, a, [150, 130, 100]); b.box(...q, groundAt(...q) + 0.6, 18, 11, 0.8, a, i % 3 ? [246, 243, 232] : [208, 232, 228]); }
+  else if (lm.type === 'pearls') { b.add(shape('fisher', 0, 0), x, y, 0, { a }); for (let i = 0; i < 3; i++) b.box(x + Math.cos(i * 2.1) * 18, y + Math.sin(i * 2.1) * 18, -1, 2.4, 2.4, 3, i, [246, 236, 210]); }
+}
+
+const LIFT = 1.12, TALL = 1.15, FIELD = [[226, 184, 84], [150, 182, 86], [214, 176, 112]];
+/** What stands on a plot: '' while empty, or 'type|variant|level|mood'. Burnt and abandoned buildings keep standing until the port has cleared them. */
+export function plotLook(p, lot, i) {
+  const { dev, peak, burnt } = p.town, v = lot.type === 'home' || lot.type === 'warehouse' ? lot.v : 0;
+  const level = d => lot.type !== 'home' ? (p.pirate ? 1 : p.size - 1) : p.pirate ? 0 : d - lot.at > 42 ? 2 : d - lot.at > 14 ? 1 : 0;
+  if (lot.fund) return hasWork(p, lot.fund) ? `${lot.type}|0|0|` : '';
+  if (dev >= lot.at) return lot.type === 'home' && dev < lot.at + 2.5 && !p.pirate && lot.at > 1.5 ? 'frame|0|0|' : `${lot.type}|${v}|${level(dev)}|`;
+  if (peak <= lot.at) return '';
+  if (burnt.includes(i)) return lot.type === 'home' ? `ruin|${v % 2}|0|burnt` : `${lot.type}|${v}|${level(peak)}|burnt`;
+  return `${lot.type}|${v}|${level(peak)}|shut`;
+}
+const RISE = 3.5, BLAZE = 40; // seconds a building takes to go up, and a fire to burn out
+
+class Town {
+  constructor(p, group) { this.p = p; this.group = group; this.looks = null; this.moving = []; this.key = ''; this.mesh = null; this.blazes = []; }
+  reach(r, d) { let n = 0; while (n < r.pts.length && r.at[n] <= d) n++; return n; }
+  update(time) {
+    const { p } = this, { dev, peak, trade } = p.town, looks = p.plan.lots.map((l, i) => plotLook(p, l, i));
+    if (this.looks) looks.forEach((now, i) => {
+      if (now === this.looks[i] || !now) return;
+      const lot = p.plan.lots[i], [type, v, level, mood] = now.split('|');
+      if (mood === 'burnt') { this.blazes.push({ lot, until: time + BLAZE }); return; }
+      if (mood) return;
+      this.moving = this.moving.filter(m => m.i !== i || !this.group.remove(m.mesh));
+      const mesh = new THREE.Mesh(shapeGeometry(type, +v, +level, p.pirate), solid);
+      mesh.position.set(lot.x, groundAt(lot.x, lot.y), lot.y); mesh.rotation.y = -lot.a; mesh.castShadow = mesh.receiveShadow = true;
+      this.group.add(mesh); this.moving.push({ i, mesh, start: time });
+    });
+    this.looks = looks;
+    for (const m of this.moving) { const t = Math.min(1, Math.max(0, (time - m.start) / RISE)), up = 1 - (1 - t) ** 3; m.mesh.scale.set(LIFT, LIFT * TALL * Math.max(0.03, up), LIFT); m.done = t >= 1 || time < m.start; }
+    if (this.moving.some(m => m.done)) this.moving = this.moving.filter(m => { if (m.done) this.group.remove(m.mesh); return !m.done; });
+    this.blazes = this.blazes.filter(b => b.until > time && b.until < time + BLAZE + 5);
+    const streets = p.plan.roads.map(r => [dev, dev - 26, Math.max(dev, peak - 4)].map(d => this.reach(r, d)).join('.')).join();
+    const key = `${looks.join()}/${this.moving.map(m => m.i)}/${streets}/${Math.round(dev / 4)}/${Math.round(peak / 6)}/${Math.min(5, Math.round(trade / 8))}`;
+    if (key !== this.key) { this.key = key; this.build(); }
+  }
+  build() {
+    const { p } = this, { dev, peak, trade } = p.town, plan = p.plan, b = new Batch(this.mesh ? this.mesh.geometry.attributes.position.count + 600 : 30000);
+    const over = (lift, floor = 0.6) => (x, y) => Math.max(floor, heightAt(x, y)) + lift;
+    // Streets: the overgrown ones first, then dirt, then paving in the older parts
+    for (const r of plan.roads) {
+      const old = this.reach(r, Math.max(dev, peak - 4)), now = this.reach(r, dev), paved = p.pirate ? 0 : this.reach(r, dev - 26);
+      if (old > Math.max(1, now)) b.path(r.pts.slice(Math.max(0, now - 1), old), r.w * 0.7, [156, 158, 100], over(0.7));
+      if (now > 1) b.path(r.pts.slice(0, now), r.w + 1, p.pirate ? [168, 138, 94] : [214, 186, 138], over(1));
+      if (paved > 1) b.path(r.pts.slice(0, paved), r.w + 0.4, [226, 214, 190], over(1.3));
+    }
+    for (const lm of p.landmarks) if (lm.type !== 'pearls') {
+      const mx = (p.x + lm.x) / 2 + Math.sin(lm.ang) * 26, my = (p.y + lm.y) / 2 + Math.cos(lm.ang) * 26, pts = [];
+      for (let i = 0; i <= 40; i++) { const t = i / 40, u = 1 - t, x = u * u * p.x + 2 * u * t * mx + t * t * lm.x, y = u * u * p.y + 2 * u * t * my + t * t * lm.y; if (sampleHf(x, y) > 0.19) pts.push([x, y]); }
+      b.path(pts, 2.6 + dev * 0.02, [200, 174, 126], over(0.7));
+    }
+    for (const f of plan.fields) if (f.at <= Math.max(dev, peak)) for (let i = 0; i < 8; i++) for (let k = 0; k < 5; k++) {
+      const u = (k - 2) * f.w / 5, v = (i - 3.5) * f.d / 8, x = f.x + u * Math.cos(f.a) - v * Math.sin(f.a), y = f.y + u * Math.sin(f.a) + v * Math.cos(f.a), live = f.at <= dev;
+      b.box(x, y, groundAt(x, y) - 2, f.w / 5 + 0.2, f.d / 8 * 0.75, live ? 4.4 : 2.7, f.a, live ? FIELD[f.v] : [146, 146, 92]);
+    }
+    const rising = new Set(this.moving.map(m => m.i));
+    plan.lots.forEach((lot, i) => {
+      const look = this.looks[i];
+      if (!look) return;
+      const [type, v, level, mood] = look.split('|'), z = groundAt(lot.x, lot.y);
+      let low = z; for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) low = Math.min(low, heightAt(lot.x + (u * lot.w * Math.cos(lot.a) - w * lot.d * Math.sin(lot.a)) / 2, lot.y + (u * lot.w * Math.sin(lot.a) + w * lot.d * Math.cos(lot.a)) / 2));
+      if (type !== 'market' && type !== 'drydock') b.box(lot.x, lot.y, low - 1, lot.w * 0.94, lot.d * 0.9, z - low + 1.5, lot.a, mood === 'burnt' ? [96, 84, 74] : mood ? [150, 146, 122] : [198, 184, 156]); // footings level the slope
+      if (!rising.has(i)) b.add(shape(type, +v, +level, p.pirate, mood), lot.x, lot.y, z, { a: lot.a, scale: LIFT, tall: TALL });
+      const r = h2(Math.round(lot.x), 41);
+      if (lot.type === 'home' && (mood === 'shut' ? r < 0.6 : !mood && level > 0 && r < 0.25)) b.add(PLANTS.bush[mood ? 1 : 0], lot.x - Math.sin(lot.a) * 8, lot.y + Math.cos(lot.a) * 8, groundAt(lot.x - Math.sin(lot.a) * 8, lot.y + Math.cos(lot.a) * 8), { scale: 0.7 + r });
+    });
+    for (const d of plan.doomed) if (d.felledAt > Math.max(dev, peak)) plant(b, d);
+    this.waterfront(b, dev, peak, trade);
+    if (this.mesh) { this.group.remove(this.mesh); this.mesh.geometry.dispose(); }
+    this.group.add(this.mesh = place(b));
+  }
+  waterfront(b, dev, peak, trade) {
+    const { p } = this, plan = p.plan, plank = [186, 138, 86], post = [104, 70, 44];
+    const deck = (x, y, a, len, w, rotten) => { for (let i = 0; i < len / 5; i++) {
+      if (rotten && i > 2 && h2(i, Math.round(x)) < 0.35) continue;
+      const q = i * 5 + 1, px = x + Math.cos(a) * q, py = y + Math.sin(a) * q;
+      b.box(px, py, 3, 4.6, w, 1, a, plank);
+      if (i % 3 === 0) for (const k of [-1, 1]) b.box(px - Math.sin(a) * k * w / 2, py + Math.cos(a) * k * w / 2, -12, 1.5, 1.5, 17, a, post);
+    } };
+    const a = Math.atan2(p.dy - p.y, p.dx - p.x), len = Math.min(Math.hypot(p.dx - p.x, p.dy - p.y) * 0.65, 36 + dev * 0.32);
+    deck(p.x, p.y, a, len, 8.5);
+    if (!p.pirate && dev > 30) b.box(p.x + Math.cos(a) * len, p.y + Math.sin(a) * len, 3, 7, 18 + dev * 0.18, 1, a, plank);
+    if (p.pirate) { b.box(p.x, p.y, 0, 1.2, 1.2, 26, 0, [40, 30, 28]); b.box(p.x + 6.5, p.y, 18, 12, 0.5, 7, 0, [186, 44, 34]); return; }
+    for (const q of plan.piers) if (q.at <= Math.max(dev, peak)) deck(q.x, q.y, q.a, q.len, 7, q.at > dev);
+    const n = Math.round(2 + Math.max(dev, peak - 10) * 0.2), wall = [...plan.wall[-1].slice(1, n).reverse(), ...plan.wall[1].slice(0, n)];
+    for (let i = 1; i < wall.length; i++) { const [x0, y0] = wall[i - 1], [x1, y1] = wall[i]; b.box((x0 + x1) / 2, (y0 + y1) / 2, -8, Math.hypot(x1 - x0, y1 - y0) + 1.5, 8, 11.2, Math.atan2(y1 - y0, x1 - x0), [214, 202, 174]); }
+    // Goods waiting on the quay show how brisk trade is
+    for (let i = 0; i < Math.min(5, Math.round(trade / 8)) * 11; i++) {
+      const [wx, wy] = wall[Math.floor(h2(i, 3) * wall.length)], back = 5 + h2(i, 4) * 7, x = wx - Math.cos(a) * back, y = wy - Math.sin(a) * back;
+      b.box(x, y, groundAt(x, y) + 0.4, 2.8, 2.8, 2.4 + h2(i, 6) * 2, h2(i, 7) * 3, [[178, 128, 76], [206, 162, 100], [150, 96, 60], [196, 84, 60]][i % 4]);
+    }
+  }
+}
+
+export class Island {
+  constructor(is, port) {
+    this.is = is; this.group = new THREE.Group();
+    this.group.add(terrain(is));
+    const b = new Batch(40000);
+    for (const d of is.details) if (d.felledAt === undefined) plant(b, d);
+    for (const lm of port?.landmarks ?? []) landmark(b, lm);
+    if (b.n) this.group.add(place(b));
+    this.town = port ? new Town(port, this.group) : null;
+  }
+  dispose() { this.group.traverse(o => { if (o.geometry && !this.town?.moving.some(m => m.mesh === o)) o.geometry.dispose(); }); }
+}
+/** A point along a street, for the townsfolk: `u` steps from its start. */
+export function along(r, n, u) {
+  const span = (n - 1) * 2, f0 = u % span, f = f0 > n - 1 ? span - f0 : f0, j = Math.min(n - 2, Math.floor(f)), t = f - j, [x0, y0] = r.pts[j], [x1, y1] = r.pts[j + 1];
+  return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
+}

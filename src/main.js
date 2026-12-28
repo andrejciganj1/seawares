@@ -11,6 +11,7 @@ import { rememberPositions, drawBetweenSteps } from './render/interpolate.js';
 import { setPaused } from './pause.js';
 import { restore, initSaves } from './save.js';
 import { savedGame } from './session.js';
+import { view3d, wants3d, show3d } from './render/view3d.js';
 
 const fpsEl = $('fps');
 const STEP = 1 / 60;        // simulation step in seconds, whatever the display's refresh rate
@@ -44,6 +45,15 @@ if (savedGame && restore(savedGame)) {
   toast('Voyage resumed.');
 }
 initSaves();
+const viewBtn = $('view3d'), labelView = on => { viewBtn.textContent = on ? 'View: 3D' : 'View: 2D'; $('help3d').hidden = !on; };
+async function switchView(on) {
+  viewBtn.textContent = 'Loading…';
+  const now = await show3d(on);
+  labelView(now);
+  if (on && !now) toast('This browser cannot show the 3D view.');
+}
+viewBtn.addEventListener('click', () => { viewBtn.blur(); switchView(!view3d.on); });
+if (wants3d()) switchView(true);
 requestAnimationFrame(frame);
 
 // debugging handle

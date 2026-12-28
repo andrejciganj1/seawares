@@ -11,7 +11,7 @@ function viewpoint(p) {
   const a = Math.atan2(p.dy - p.y, p.dx - p.x), c = Math.cos(a), s = Math.sin(a);
   let d = 235; // as far back as open water allows
   while (d > 120 && [0, 25, 50].some(k => sampleHf(p.x + c * (d + k), p.y + s * (d + k)) > 0.1)) d -= 10;
-  return { a, d, view: { x: p.x + c * d, y: p.y + s * d, z: 34, a: a + Math.PI, fov: FOV, range: 1000 } };
+  return { a, d, view: { x: p.x + c * d, y: p.y + s * d, z: 34, a: a + Math.PI, fov: FOV, range: 1000, lit: true } };
 }
 
 /** Paint the port on a canvas and return where its market, inn and yard are: { market: [x, y], … } as fractions. */
