@@ -57,3 +57,7 @@ Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sou
 ## Artwork
 
 The five port scenes (harbour, cove, market, tavern and shipyard) were created with Google generative AI.
+
+## Licence
+
+The code is available under the [MIT License](LICENSE). The images in `assets/` are not covered by it.
