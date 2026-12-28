@@ -57,7 +57,7 @@ Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sou
 ## Artwork
 
 The five port scenes (harbour, cove, market, tavern and shipyard) were created with Google generative AI.
-The ship sprites and the ocean texture were created by Astra.
+The ship sprites and the ocean texture were created with generative AI too, using ChatGPT (Astra 6.3 model).
 
 ## Licence
 
