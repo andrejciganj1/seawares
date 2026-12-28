@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { state } from '../src/state.js';
-import { tendDrift } from '../src/render/drift.js';
+import { tendDrift } from '../src/render3d/drift.js';
 
 test('the sea drifts gently, however long the voyage and however the wind turns', () => {
   state.time = 5000; state.windA = 1; tendDrift();

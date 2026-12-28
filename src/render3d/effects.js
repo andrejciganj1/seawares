@@ -48,14 +48,14 @@ export class Ribbons {
 export class Swarm {
   constructor(geometry, max, colours) {
     this.mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial(), max);
-    this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.max = max; this.n = 0; this.m = new THREE.Matrix4();
+    this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.max = max; this.n = 0; this.m = new THREE.Matrix4(); this.size = new THREE.Vector3();
     this.colours = colours.map(c => new THREE.Color(...linear(c)));
     for (let i = 0; i < max; i++) this.mesh.setColorAt(i, this.colours[i % colours.length]);
   }
   begin() { this.n = 0; }
-  add(x, y, z, scale = 1, colour = -1) {
+  add(x, y, z, scale = 1, colour = -1, turn = 0, tall = 1) {
     if (this.n >= this.max) return;
-    this.m.makeScale(scale, scale, scale).setPosition(x, z, y); this.mesh.setMatrixAt(this.n, this.m);
+    this.m.makeRotationY(-turn).scale(this.size.set(scale, scale * tall, scale)).setPosition(x, z, y); this.mesh.setMatrixAt(this.n, this.m);
     if (colour >= 0) this.mesh.setColorAt(this.n, this.colours[colour]);
     this.n++;
   }

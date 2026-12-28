@@ -14,7 +14,7 @@ import { drawQuestsAtSea } from '../render/questMarks.js';
 import { drawWeather, drawWind } from '../render/overlay.js';
 import { shapeGeometry } from './geometry.js';
 import { makeWater } from './water.js';
-import { tendDrift } from '../render/drift.js';
+import { tendDrift } from './drift.js';
 import { Island, groundAt, solid, along } from './land.js';
 import { Puffs, Ribbons, Swarm } from './effects.js';
 
@@ -29,7 +29,11 @@ const sea = makeWater(), puffs = new Puffs(), ribbons = new Ribbons();
 const people = new Swarm(new THREE.BoxGeometry(1.5, 3.4, 1.5).translate(0, 1.7, 0), 400, [[172, 66, 48], [58, 92, 132], [246, 232, 200], [112, 128, 72], [90, 64, 46]]);
 const shot = new Swarm(new THREE.IcosahedronGeometry(1.9, 1), 120, [[30, 32, 36]]);
 const chests = new Swarm(new THREE.BoxGeometry(9, 9, 9), 80, [[168, 116, 58], [255, 215, 106], [77, 85, 94]]);
-scene.add(sea, puffs.points, ribbons.mesh, people.mesh, shot.mesh, chests.mesh);
+const gulls = (() => { // two wings meeting at the body; flapping stretches them up and down
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([3, 0, 0, -2, 0, 0, -2, 1.6, 7, 3, 0, 0, -2, 1.6, -7, -2, 0, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+  const s = new Swarm(g, 40, [[252, 250, 244]]); s.mesh.material.side = THREE.DoubleSide; s.mesh.castShadow = false; return s;
+})();
+scene.add(gulls.mesh, sea, puffs.points, ribbons.mesh, people.mesh, shot.mesh, chests.mesh);
 
 // The sky, seen only by the level cameras: a warm horizon, blue above, and slow watercolour clouds
 const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { time: { value: 0 }, gloom: { value: 0 } },
@@ -46,7 +50,7 @@ dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
 
 // Storms are banks of dark cloud, looked down on from above and up at from the deck
 const cloudTexture = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 63); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.55, 'rgba(255,255,255,.6)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-const banks = storms.map(() => Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture, color: 0x3a4250, transparent: true, depthWrite: false, fog: false })); s.renderOrder = 6; scene.add(s); return s; }));
+const banks = [], bank = () => Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture, color: 0x3a4250, transparent: true, depthWrite: false, fog: false })); s.renderOrder = 6; scene.add(s); return s; });
 
 // --- What is on the map
 const built = new Map();
@@ -97,7 +101,9 @@ function drawLife(x, y, reach) {
   };
   const fire = (px, py, z, seed, big) => { for (let k = 0; k < 7; k++) { const f = (t * 1.1 + k / 7 + seed) % 1; puffs.add(px + Math.sin(k * 2.4 + seed * 7) * 3, py + Math.cos(k * 1.9) * 2.4, z + f * 11 * big, 9 * big * (1.1 - f), 255, 210 - f * 150, 90 - f * 60, 0.85 * (1 - f * 0.7)); } };
   for (const [is, { town }] of built) {
-    if (!town || Math.hypot(is.x - x, is.y - y) > reach + is.r) continue;
+    if (Math.hypot(is.x - x, is.y - y) > reach + is.r) continue;
+    if (state.playerStorm < 0.35) for (const g of is.gulls) { const a = g.a + t * g.sp; gulls.add(is.x + Math.cos(a) * g.r, is.y + Math.sin(a) * g.r, 82 + g.ph % 3 * 9, 1, 0, a + (g.sp > 0 ? 1 : -1) * Math.PI / 2, 0.6 + Math.sin(t * 7 + g.ph) * 2); }
+    if (!town) continue;
     const p = town.p, { dev, raid } = p.town, close = Math.hypot(p.x - x, p.y - y) < 1000;
     if (p.pirate) fire(p.x, p.y, 25, 0.3, 0.6);
     if (!town.looks) continue;
@@ -125,7 +131,7 @@ function drawLife(x, y, reach) {
   for (const c of crates) chests.add(c.x, c.y, Math.sin(t * 2 + c.x) * 0.8, 1, c.good === -1 ? 1 : c.good === -2 ? 2 : 0);
 }
 function drawStorms(x, y, above) {
-  storms.forEach((s, i) => banks[i].forEach((m, k) => {
+  storms.forEach((s, i) => (banks[i] ??= bank()).forEach((m, k) => {
     const a = s.phase + k * 0.698 + state.time * 0.06, far = k ? s.r * (k % 2 ? 0.42 : 0.74) : 0;
     m.visible = Math.hypot(s.x - x, s.y - y) < 4800;
     m.position.set(s.x + Math.cos(a) * far, above ? 95 + k * 2 : 230 + (k % 3) * 60, s.y + Math.sin(a) * far); m.scale.set(s.r * 1.15, s.r * (above ? 1.15 : 0.5), 1);
@@ -139,9 +145,9 @@ let bw = 0, bh = 0;
 function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, lens, px, night = 0 }) {
   const cw = Math.round(w * px), ch = Math.round(h * px);
   if (cw !== bw || ch !== bh) { R.setPixelRatio(1); R.setSize(cw, ch, false); bw = cw; bh = ch; }
-  for (const k of [puffs, ribbons, people, shot, chests]) k.begin();
+  for (const k of [puffs, ribbons, people, shot, chests, gulls]) k.begin();
   tendLand(x, y, reach); drawFleet(list, x, y, reach); drawLife(x, y, reach); drawStorms(x, y, !level);
-  for (const k of [puffs, ribbons, people, shot, chests]) k.end();
+  for (const k of [puffs, ribbons, people, shot, chests, gulls]) k.end();
   const c = mix(HAZE, [104, 114, 124], night);
   haze.setRGB(c[0] / 255, c[1] / 255, c[2] / 255); // the sea and sky shaders work in display colours
   scene.fog.color.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); scene.fog.near = near; scene.fog.far = far;
@@ -202,7 +208,10 @@ function sea3d() {
   drawWeather(); drawWind(state.windA + look.yaw);
 }
 
-/** Stand-in for drawVista: the world from eye level, painted into a w × h area with the horizon at hy. */
+/**
+ * The world from eye level, drawn from `view` = { x, y, z, a, fov, range } into a w × h area with the horizon at hy.
+ * `list` holds ships as { x, y, a, kind, sails, bob }. Returns the camera so callers can place labels in the scene.
+ */
 function vista3d(g, view, w, h, hy, list) {
   const f = w / 2 / Math.tan(view.fov / 2), ca = Math.cos(view.a), sa = Math.sin(view.a), n = 6, far = view.range * 2.2;
   cam.position.set(view.x, view.z, view.y); cam.up.set(0, 1, 0); cam.lookAt(view.x + ca, view.z, view.y + sa); cam.updateMatrixWorld();

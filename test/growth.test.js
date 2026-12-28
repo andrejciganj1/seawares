@@ -10,14 +10,15 @@ const { state, ships, player, boats } = await import('../src/state.js');
 const { damage } = await import('../src/sim/combat.js');
 const { launchBoats, updateBoats, hitBoat, afloat } = await import('../src/sim/fishing.js');
 const { serialize, restore } = await import('../src/save.js');
-const { standing } = await import('../src/render/towns.js');
+const { plotLook } = await import('../src/render3d/land.js');
+const looks = p => p.plan.lots.map((l, i) => plotLook(p, l, i)).filter(Boolean);
 const { sampleHf } = await import('../src/world/terrain.js');
 const { growthReport } = await import('../src/ui/port.js');
 const { STAGES, LUXURIES, GOODS } = await import('../src/config.js');
 
 const port = () => { const p = ports[lawfulPorts[1]]; p.town = foundTown(2, 0.3); return p; };
 const run = (p, seconds, each = () => {}) => { for (let i = 0; i < seconds; i++) { each(i); growTown(p, 1); } };
-const built = p => p.plan.lots.filter(l => standing(p, l) && standing(p, l).type !== 'ruin').length;
+const built = p => looks(p).filter(k => k.endsWith('|')).length;
 
 test('trade makes a port grow, and its town, stock and crew with it', () => {
   const p = port(), dev = p.town.dev, houses = built(p), stock = p.maxStock;
@@ -36,7 +37,7 @@ test('the same trade with raiding on top leaves a smaller port', () => {
 test('a raid leaves ruins, which are cleared in time', () => {
   const p = port();
   recordRaid(p, 3);
-  const ruins = () => p.plan.lots.filter(l => standing(p, l)?.type === 'ruin').length;
+  const ruins = () => looks(p).filter(k => k.endsWith('|burnt')).length;
   assert.ok(ruins() > 0);
   run(p, 900, i => { if (i % 15 === 0) recordTrade(p, 30, 1); }); // a port left without trade would go on emptying
   assert.ok(p.town.peak >= p.town.dev && p.town.peak - p.town.dev < 1);

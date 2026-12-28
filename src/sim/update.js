@@ -8,7 +8,6 @@ import { audio } from '../audio.js';
 import { ballCap, cargoUsed } from '../economy.js';
 import { playerFire } from '../input.js';
 import { revealChart } from '../render/chart.js';
-import { updateStreaks } from '../render/ocean.js';
 import { updateTrader, updateFighter } from './ai.js';
 import { updateBoats, hitBoat } from './fishing.js';
 import { updateBatteries } from './battery.js';
@@ -201,7 +200,6 @@ export function update(dt) {
   }
 
   audio.updateAmbient(player.v, state.docked >= 0, state.playerStorm);
-  updateStreaks(dt);
   gullT -= dt;
   if (gullT <= 0) {
     const sh = !player.dead && state.playerStorm < 0.35 ? nearShore() : null;

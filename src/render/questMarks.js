@@ -25,7 +25,7 @@ function cross(x, y, r, width) {
   }
 }
 /** In the world, among the ships and towns. */
-export function drawQuestsAtSea(visible, place = t => [t.x, t.y]) {
+export function drawQuestsAtSea(visible, place) {
   for (const q of state.quests) {
     const t = questTarget(q);
     if (!t || !visible(t, 120)) continue;

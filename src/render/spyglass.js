@@ -4,7 +4,7 @@ import { h2 } from '../random.js';
 import { ships, state, player } from '../state.js';
 import { ctx, W, H } from './canvas.js';
 import { drawQuestsOnTape } from './questMarks.js';
-import { drawVista, asSeen } from './vista.js';
+import { view3d, asSeen } from './view3d.js';
 
 export function spyRanges() {
   const screenW = Math.max(1200, W) / ZOOM;
@@ -25,7 +25,7 @@ export function drawSpyglass() {
 
   const seen = ships.filter(s => s !== player && !s.dead && Math.hypot(s.x - player.x, s.y - player.y) < shipRangeBase * KIND[s.kind].len / 21).map(asSeen);
   ctx.save(); ctx.translate(cx - R, cy - R);
-  drawVista(ctx, { x: player.x, y: player.y, z: 26, a: state.spyAngle, fov: FOV, range: islandRange }, R * 2, R * 2, hy - cy + R, seen);
+  view3d.vista(ctx, { x: player.x, y: player.y, z: 26, a: state.spyAngle, fov: FOV, range: islandRange }, R * 2, R * 2, hy - cy + R, seen);
   ctx.restore();
   if (state.stormDark > 0.01) { ctx.fillStyle = `rgba(18, 26, 38, ${(state.stormDark * 0.68).toFixed(3)})`; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); }
 

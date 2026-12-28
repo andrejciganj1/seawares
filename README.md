@@ -74,6 +74,7 @@ A red seal marks where to go, at sea, on the chart and through the spyglass. Let
 | `N` | Spyglass |
 | `P` | Pause |
 | `V` | Mute |
+| Drag, scroll, `C` | Look around, move closer, look north again |
 
 The game saves itself as you play. **Save** keeps a separate copy you can return to with **Load**. Saves stay in your browser and are not sent anywhere.
 
@@ -91,14 +92,15 @@ Run the tests with `npm test` (needs Node.js 22 or later).
 
 ## How it is built
 
-Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sound is generated in code.
+Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to install. The 3D drawing uses [three.js](https://threejs.org), which is included in `vendor/`. All sound is generated in code.
 
 | Path | What is there |
 |---|---|
 | `src/state.js` | Shared game state |
 | `src/world/` | Islands, ports, pathfinding, town plans (`town.js`) and how ports grow (`growth.js`) |
 | `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`) and the update loop |
-| `src/render/` | Drawing. `style.js` and `models.js` hold the colours and buildings every view shares |
+| `src/render/` | The sea chart, spyglass, harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
+| `src/render3d/` | The world in 3D: sea, islands, towns and ships |
 | `src/ui/` | HUD and port screens |
 | `src/trade.js`, `src/economy.js` | Trading rules and prices |
 | `src/save.js`, `src/session.js` | Saving and loading |
@@ -106,7 +108,7 @@ Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sou
 ## Artwork
 
 The market, tavern and shipyard scenes, and the harbour and cove pictures the game no longer shows, were created with Google generative AI.
-The ship sprites were created with generative AI too, using ChatGPT (Astra 6.3 model).
+The ship sprites, which the game no longer shows either, were created with generative AI too, using ChatGPT (Astra 6.3 model).
 
 ## Licence
 

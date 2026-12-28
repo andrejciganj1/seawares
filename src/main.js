@@ -11,7 +11,7 @@ import { rememberPositions, drawBetweenSteps } from './render/interpolate.js';
 import { setPaused } from './pause.js';
 import { restore, initSaves } from './save.js';
 import { savedGame } from './session.js';
-import { view3d, wants3d, show3d } from './render/view3d.js';
+import { loadView } from './render/view3d.js';
 
 const fpsEl = $('fps');
 const STEP = 1 / 60;        // simulation step in seconds, whatever the display's refresh rate
@@ -38,23 +38,18 @@ function frame(now) {
   if (state.docked < 0) { drawBetweenSteps(state.paused ? 1 : pending / STEP, STEP, render); updateHud(); } else animatePort(); // the port panel is opaque and covers everything
   requestAnimationFrame(frame);
 }
-newWorld();
-if (savedGame && restore(savedGame)) {
-  if (state.docked >= 0) openPanel(state.docked);
-  else setPaused(true); // give the player a moment before the voyage continues
-  toast('Voyage resumed.');
-}
-initSaves();
-const viewBtn = $('view3d'), labelView = on => { viewBtn.textContent = on ? 'View: 3D' : 'View: 2D'; $('help3d').hidden = !on; };
-async function switchView(on) {
-  viewBtn.textContent = 'Loading…';
-  const now = await show3d(on);
-  labelView(now);
-  if (on && !now) toast('This browser cannot show the 3D view.');
-}
-viewBtn.addEventListener('click', () => { viewBtn.blur(); switchView(!view3d.on); });
-if (wants3d()) switchView(true);
-requestAnimationFrame(frame);
+if (await loadView()) {
+  newWorld();
+  if (savedGame && restore(savedGame)) {
+    if (state.docked >= 0) openPanel(state.docked);
+    else setPaused(true); // give the player a moment before the voyage continues
+    toast('Voyage resumed.');
+  }
+  initSaves();
+  $('loading').hidden = true;
+  lastT = performance.now();
+  requestAnimationFrame(frame);
+} else $('loading').textContent = 'Seawares could not start its 3D graphics. Turn on graphics acceleration in your browser settings, or try another browser, then reload this page.';
 
 // debugging handle
 window.__game = { ships, ports, player, get gold() { return state.gold; }, set gold(v) { state.gold = v; } };
