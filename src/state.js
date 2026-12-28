@@ -40,6 +40,7 @@ export const state = {
   yardSel: 'repair',
 };
 export const ships = [], balls = [], parts = [], crates = [];
+export const boats = []; // fishing boats: not saved, they simply put out again
 export const upg = { hull: 0, cannons: 0, hold: 0, sails: 0 };
 
 export let player = null;

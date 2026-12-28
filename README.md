@@ -9,6 +9,7 @@
 - A new archipelago every voyage, generated from a seed. Add `?seed=42` to the address to share a world.
 - Port prices that react to what you, and around a hundred other merchants, buy and sell.
 - Ports that grow into cities when trade is good, and shrink and burn when raiders take their merchants. You see it on the sea, on the chart, through the spyglass and in harbour.
+- Rich ports that crave cloth, tea, spice and pearls, and fishing boats that keep every port fed.
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail.
 - A crew that needs food and water, and a ship you can repair and upgrade.
@@ -18,6 +19,10 @@
 ![The same port as an outpost, a town and a grand harbour](assets/growth.jpg)
 
 Every cargo bought or sold raises a port's trade, and yours count for more than one merchant's. A merchant taken by raiders, or by you, sets back both the port it left and the one it was bound for. Sinking raiders near a port helps it recover.
+
+Richer ports are harder to please. An outpost asks for grain, salt and timber; a village adds cloth, a town iron and tea, and a major port spice and pearls. The wealthier the port, the faster it uses its luxuries up. When they run short it stops growing or slips back, so a luxury it is asking for fetches a good price and helps it more than another load of grain.
+
+Small fishing boats work the waters around every lawful port, and there are more of them as it grows. Their catch makes food cheaper and spares the grain stores. They run for harbour when raiders come near, and sinking one makes you notorious.
 
 ## Controls
 

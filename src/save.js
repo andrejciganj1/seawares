@@ -52,7 +52,7 @@ export function restore(d) {
   Object.assign(state, pick(d.state, STATE_KEYS));
   for (const k in upg) upg[k] = d.upg[k];
   d.ports.forEach((p, i) => {
-    p.town ??= ports[i].town; // saved before ports could grow
+    p.town = { ...ports[i].town, ...p.town }; // older saves lack some or all of it
     Object.assign(ports[i], pick(p, PORT_KEYS));
     if (!ports[i].pirate) applyTown(ports[i]);
   });

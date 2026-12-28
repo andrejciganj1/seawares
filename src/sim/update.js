@@ -1,4 +1,4 @@
-import { WORLD, TAU, BALL_DMG, GOODS, G, KIND, STAGES, FOOD_CAP, WATER_CAP } from '../config.js';
+import { WORLD, TAU, BALL_DMG, GOODS, G, KIND, STAGES, NEEDS, FOOD_CAP, WATER_CAP } from '../config.js';
 import { clamp } from '../util.js';
 import { state, ships, balls, parts, crates, player, keys } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
@@ -10,6 +10,7 @@ import { playerFire } from '../input.js';
 import { revealChart } from '../render/chart.js';
 import { updateStreaks } from '../render/ocean.js';
 import { updateTrader, updateFighter } from './ai.js';
+import { updateBoats, hitBoat } from './fishing.js';
 import { damage } from './combat.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
@@ -28,6 +29,11 @@ function nearShore() {
   }
   return null;
 }
+/** What a port has started asking for on reaching its present stage. */
+function newWishes(p) {
+  const fresh = NEEDS.filter(n => n.stage === p.town.stage && p.wants.includes(n.g)).map(n => GOODS[n.g].n.toLowerCase());
+  return fresh.length ? ` Its people now want ${fresh.join(' and ')}.` : '';
+}
 export function update(dt) {
   state.time += dt;
   state.windA += (Math.sin(state.time * 0.07) * 0.03 + Math.sin(state.time * 0.013 + 2) * 0.02) * dt;
@@ -36,7 +42,7 @@ export function update(dt) {
       p.stock[g] = clamp(p.stock[g] + (p.prodRate[g] - p.consRate[g]) * dt + (p.natural[g] - p.stock[g]) * 0.0012 * dt, 0, p.maxStock);
     }
     const moved = growTown(p, dt);
-    if (moved && p.visited) toast(`${p.name} has ${moved > 0 ? 'grown into' : 'declined to'} ${STAGES[p.town.stage].n === 'Outpost' ? 'an' : 'a'} ${STAGES[p.town.stage].n}.`);
+    if (moved && p.visited) toast(`${p.name} has ${moved > 0 ? 'grown into' : 'declined to'} ${STAGES[p.town.stage].n === 'Outpost' ? 'an' : 'a'} ${STAGES[p.town.stage].n}.${moved > 0 ? newWishes(p) : ''}`);
     const fed = clamp((p.stock[0] + p.stock[2]) / 120, 0.25, 1.4);
     p.crewAvail = Math.min(p.maxCrewPool, p.crewAvail + 0.03 * p.size * fed * dt);
   }
@@ -112,6 +118,8 @@ export function update(dt) {
     if (s.kind === 'trader') updateTrader(s, dt); else updateFighter(s, dt);
   }
 
+  updateBoats(dt);
+
   // ship-to-ship collisions
   for (let i = 0; i < ships.length; i++) {
     const a = ships[i];
@@ -148,6 +156,14 @@ export function update(dt) {
       if (s === b.owner || s.dead) continue;
       const dx = s.x - b.x, dy = s.y - b.y;
       if (dx * dx + dy * dy < 240) { damage(s, b.owner, BALL_DMG); gone = true; break; }
+    }
+    if (!gone) {
+      const boat = hitBoat(b.x, b.y, b.owner);
+      if (boat) {
+        gone = true;
+        audio.hit(boat.x, boat.y, false);
+        for (let k = 0; k < 8; k++) parts.push({ x: boat.x, y: boat.y, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, life: 0.8, max: 0.8, r: 3, col: '150,100,60' });
+      }
     }
     if (gone) {
       if (b.life <= 0) {

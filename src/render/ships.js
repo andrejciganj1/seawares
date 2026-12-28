@@ -3,6 +3,8 @@ import { clamp, angDiff } from '../util.js';
 import { state, player } from '../state.js';
 import { ctx } from './canvas.js';
 import { lanternSpr } from './sprites.js';
+import { drawSprite } from './models.js';
+import { netAt } from '../sim/fishing.js';
 
 const shipImgs = {};
 for (const k of ['player', 'trader', 'raider', 'warden']) {
@@ -91,4 +93,19 @@ export function drawShip(s) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(s.x - 14, s.y - 24, 28, 4);
     ctx.fillStyle = s.hp / s.maxHp > 0.4 ? '#6fd66f' : '#ff5a4a'; ctx.fillRect(s.x - 14, s.y - 24, 28 * Math.max(0, s.hp / s.maxHp), 4);
   }
+}
+
+export function drawFisher(b) {
+  const moving = b.state === 'out' || b.state === 'home', bob = Math.sin(state.time * 2 + b.i * 2 + b.berth.x) * 0.5;
+  if (moving) {
+    ctx.strokeStyle = 'rgba(235,248,255,0.3)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (const k of [-1, 1]) { ctx.moveTo(b.x + Math.cos(b.a) * 6, b.y + Math.sin(b.a) * 6); ctx.lineTo(b.x + Math.cos(b.a + 2.75 * k) * 15, b.y + Math.sin(b.a + 2.75 * k) * 15); }
+    ctx.stroke();
+  } else if (b.state === 'fish') { // a ring of cork floats
+    const n = netAt(b);
+    ctx.fillStyle = '#f2dcae'; ctx.beginPath();
+    for (let i = 0; i < 9; i++) { const a = n.turn + i / 9 * TAU, x = n.x + Math.cos(a) * n.r, y = n.y + Math.sin(a) * n.r; ctx.moveTo(x + 0.9, y); ctx.arc(x, y, 0.9, 0, TAU); }
+    ctx.fill();
+  }
+  drawSprite(ctx, 'fisher', b.x, b.y + bob, b.a, { v: b.v, level: moving ? 1 : 0 });
 }

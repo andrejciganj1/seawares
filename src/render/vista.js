@@ -3,9 +3,10 @@
 import { WORLD, TAU } from '../config.js';
 import { clamp, angDiff } from '../util.js';
 import { h2 } from '../random.js';
-import { state, storms } from '../state.js';
+import { state, storms, boats } from '../state.js';
 import { sampleHf, islands } from '../world/terrain.js';
 import { ports } from '../world/ports.js';
+import { afloat } from '../sim/fishing.js';
 import { model, drawModel, drawFromAfar } from './models.js';
 import { standing } from './towns.js';
 import { STEP } from '../world/town.js';
@@ -204,6 +205,7 @@ export function drawVista(g, view, w, h, hy, ships = []) {
     g.fillStyle = 'rgba(20,54,70,0.3)'; g.beginPath(); g.ellipse(x, y + 1.4 * k, 15 * k, 1.8 * k, 0, 0, TAU); g.fill();
     place(model(s.kind, 0, s.sails), s.x, s.y, s.a, s.bob ?? 0, d);
   }, 40, 1.05);
+  for (const b of boats) if (afloat(b) && Math.hypot(b.x - view.x, b.y - view.y) > 40) add(b.x, b.y, d => place(model('fisher', b.v, b.state === 'out' || b.state === 'home' ? 1 : 0), b.x, b.y, b.a, Math.sin(state.time * 1.8 + b.i) * 0.4, d), 20, 0.7);
   things.sort((a, b) => b[0] - a[0]);
 
   // Land in rows from the far edge of sight to the near shore, dropping in whatever stands between the rows

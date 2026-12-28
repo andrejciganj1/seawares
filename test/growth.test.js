@@ -5,14 +5,15 @@ import { installDom } from './dom-stub.js';
 const dom = installDom({ search: '?seed=42' });
 await import('../src/main.js');
 const { ports, lawfulPorts } = await import('../src/world/ports.js');
-const { growTown, recordTrade, recordRaid, recordRaiderSunk, foundTown, stageFor, trend } = await import('../src/world/growth.js');
-const { state, ships, player } = await import('../src/state.js');
+const { growTown, recordTrade, recordRaid, recordRaiderSunk, foundTown, stageFor, trend, outlook, recordDelivery, applyTown, boatsFor, missingLuxuries } = await import('../src/world/growth.js');
+const { state, ships, player, boats } = await import('../src/state.js');
 const { damage } = await import('../src/sim/combat.js');
+const { launchBoats, updateBoats, hitBoat, afloat } = await import('../src/sim/fishing.js');
 const { serialize, restore } = await import('../src/save.js');
 const { standing } = await import('../src/render/towns.js');
 const { sampleHf } = await import('../src/world/terrain.js');
 const { growthReport } = await import('../src/ui/port.js');
-const { STAGES } = await import('../src/config.js');
+const { STAGES, LUXURIES, GOODS } = await import('../src/config.js');
 
 const port = () => { const p = ports[lawfulPorts[1]]; p.town = foundTown(2, 0.3); return p; };
 const run = (p, seconds, each = () => {}) => { for (let i = 0; i < seconds; i++) { each(i); growTown(p, 1); } };
@@ -99,4 +100,68 @@ test('every port can be drawn from the sea, on the chart, through the spyglass a
     if (!p.pirate) assert.match(growthReport(p), /Trade is/);
   }
   assert.ok([-1, 0, 1].includes(trend(ports[0].town)));
+});
+
+const at = (p, dev) => { Object.assign(p.town, foundTown(2, 0), { dev, peak: dev, stage: stageFor(dev), comfort: 1 }); applyTown(p); return p; };
+test('the richer a port, the more luxuries it asks for and uses up', () => {
+  const p = port(), wanted = () => p.wants.filter(g => LUXURIES.includes(g));
+  const makes = p.produces; p.produces = [0];
+  const seen = [5, 25, 45, 70].map(dev => { at(p, dev); return { n: wanted().length, use: LUXURIES.reduce((t, g) => t + p.consRate[g], 0) }; });
+  p.produces = makes;
+  assert.equal(seen[0].n, 0);
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i].n >= seen[i - 1].n && seen[i].use > seen[i - 1].use);
+  assert.ok(seen[3].n >= 3);
+});
+test('a rich port short of luxuries is held back, a poor one does not mind', () => {
+  const p = at(port(), 75);
+  p.town.trade = 30;
+  const luxuries = p.wants.filter(g => LUXURIES.includes(g)), full = outlook(p.town);
+  luxuries.forEach(g => { p.stock[g] = 0; });
+  growTown(p, 0.01);
+  assert.ok(outlook(p.town) < full - 10);
+  assert.deepEqual(missingLuxuries(p), luxuries);
+  assert.match(growthReport(p), new RegExp(`short of .*${GOODS[luxuries[0]].n.toLowerCase()}`));
+  luxuries.forEach(g => { p.stock[g] = 100; });
+  growTown(p, 0.01);
+  assert.ok(outlook(p.town) > full - 1 && missingLuxuries(p).length === 0);
+  const poor = foundTown(1, 0);
+  assert.equal(outlook({ ...poor, comfort: 0 }), outlook(poor));
+});
+test('a wanted luxury helps a port more than the same load of grain', () => {
+  const p = at(port(), 75), g = p.wants.find(x => LUXURIES.includes(x));
+  const gain = good => { const t = p.town.trade; recordDelivery(p, good, 30); return p.town.trade - t; };
+  assert.ok(gain(g) > gain(0));
+});
+test('fishing boats stay on the water, bring their catch home, and grow in number with the port', () => {
+  lawfulPorts.forEach(i => at(ports[i], 60));
+  launchBoats();
+  ships.forEach(s => { if (s.kind === 'raider') s.dead = true; });
+  assert.ok(new Set(boats.map(b => b.port)).size >= lawfulPorts.length - 2, 'most ports have a fleet');
+  assert.ok(boats.every(b => !b.port.pirate));
+  const before = new Map(boats.map(b => [b.port, b.port.town.fish]));
+  let aground = 0;
+  for (let i = 0; i < 6000; i++) { updateBoats(1 / 30); if (i % 60 === 0) aground += boats.filter(b => afloat(b) && sampleHf(b.x, b.y) > 0.2).length; }
+  assert.equal(aground, 0);
+  for (const [p, fish] of before) assert.ok(p.town.fish > fish, p.name);
+  assert.ok(boatsFor(90) > boatsFor(40) && boatsFor(40) > boatsFor(5) && boatsFor(0) >= 1);
+});
+test('fishing boats run for harbour from raiders, and a sunk one is replaced in time', () => {
+  launchBoats();
+  const b = boats.find(x => x.i === 0), r = ships.find(s => s.kind === 'raider');
+  Object.assign(b, { state: 'fish', x: b.spot.x, y: b.spot.y, timer: 99 });
+  Object.assign(r, { dead: false, x: b.x + 100, y: b.y });
+  for (let i = 0; i < 20; i++) updateBoats(1 / 30);
+  assert.equal(b.state, 'home');
+  r.dead = true;
+  const wanted = state.notoriety, raid = b.port.town.raid;
+  assert.equal(hitBoat(b.x, b.y, player), b);
+  assert.ok(state.notoriety > wanted && b.port.town.raid > raid && !afloat(b));
+  for (let i = 0; i < 80; i++) updateBoats(1);
+  assert.ok(b.sunk <= 0);
+});
+test('saves from before luxuries and fishing still load', () => {
+  const old = serialize();
+  old.ports.forEach(q => { delete q.town.comfort; delete q.town.fish; });
+  assert.ok(restore(old));
+  assert.ok(ports.every(q => Number.isFinite(q.town.fish) && Number.isFinite(q.town.comfort)));
 });

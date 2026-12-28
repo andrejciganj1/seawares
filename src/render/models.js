@@ -122,6 +122,13 @@ const BUILD = {
   },
   windmill(l) { cyl(l, 0, 0, 4, 2.6, 0, 12, WALLS[2], 9); cyl(l, 0, 0, 3.2, 0, 12, 16, ROOFS[0], 9); },
   shed(l) { box(l, 0, 0, 12, 8, 0, 4.6, TIMBER, { door: true, wins: 1 }); gable(l, 0, 0, 12, 8, 4.6, 3.8, ROOFS[3], TIMBER); },
+  fisher(l, v, sail) { // built at ship size, then shrunk to a two-man boat
+    hull(l, 0, 0, 15, 5, 0.4, [[150, 96, 56], [96, 116, 120], [170, 84, 58]][v]);
+    pole(l, 2, 0, 3, 20, 0.5);
+    if (sail) sheet(l, [[2, 0, 20], [2, 0, 5], [-12, 3, 6.5], [-9, 2.6, 13]], [[240, 222, 182], [206, 112, 74], [232, 206, 150]][v]);
+    else box(l, -6, 0, 4, 5, 3, 5.4, [206, 188, 150]);
+    for (const p of l) { p.c = p.c.map(k => k * 0.55); for (const f of p.f) f.pts = f.pts.map(q => q.map(k => k * 0.55)); }
+  },
   frame(l) { // a home going up: posts, beams and a pile of timber
     for (const x of [-5, 0, 5]) for (const y of [-3.6, 3.6]) pole(l, x, y, 0, 5.4, 0.4, [214, 176, 116]);
     for (const y of [-3.6, 3.6]) box(l, 0, y, 10.8, 0.8, 5, 5.8, [214, 176, 116]);
