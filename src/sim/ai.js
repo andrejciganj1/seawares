@@ -1,6 +1,6 @@
 import { HARBOUR_R, KIND } from '../config.js';
 import { clamp, angDiff, dist } from '../util.js';
-import { ships } from '../state.js';
+import { ships, player } from '../state.js';
 import { isLand } from '../world/terrain.js';
 import { findPath } from '../world/nav.js';
 import { ports, piratePorts, inHarbour } from '../world/ports.js';
@@ -83,9 +83,10 @@ export function updateTrader(s, dt) {
 }
 function findTarget(s) {
   const range = s.kind === 'warden' ? 650 : 550;
+  const strayed = s.lair && dist(s, s.lair) > 2200; // a named captain gives up on merchants and heads back
   let best = null, bd = range;
   for (const t of ships) {
-    if (!hostile(s, t)) continue;
+    if (!hostile(s, t) || (strayed && t !== player)) continue;
     const d = dist(s, t);
     if (d < bd && !inHarbour(t)) { bd = d; best = t; }
   }

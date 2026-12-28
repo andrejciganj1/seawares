@@ -1,4 +1,4 @@
-import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG } from '../config.js';
+import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, UPG, UPG_MAT } from '../config.js';
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
@@ -6,20 +6,22 @@ import { trend, missingLuxuries, fishSupply } from '../world/growth.js';
 import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
 import { audio } from '../audio.js';
-import { foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed } from '../economy.js';
+import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
+import { boardPicture, boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
+import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
 import { buyGoods, sellGoods, hireCrew, buyFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade } from '../trade.js';
 import { toast } from './toast.js';
 
 const panel = $('panel');
-let cells = {};
+let cells = {}, shownQuests = '';
 
 function harbourScene(p) {
   const mLbl = p.pirate ? "Smuggler's Fence" : 'Market';
   const mSub = p.pirate ? 'Fence plunder & provisions' : 'Trade goods & provisions';
   const tLbl = p.pirate ? 'Cutthroat Tavern' : 'Harbour Tavern';
-  const tSub = p.pirate ? 'Buccaneers, bard & fixer' : 'Sailors, bard & rumours';
+  const tSub = p.pirate ? 'Quests, buccaneers & fixer' : 'Quests, crew & rumours';
   const yLbl = p.pirate ? 'Careening Yard' : 'Shipyard';
   const ySub = p.pirate ? 'Repairs, cheap shot & refits' : 'Hull repairs, shot & upgrades';
   return `<div class="scene-wrap">
@@ -58,11 +60,14 @@ function tavernSceneSVG(p) {
     <img class="scene-img" src="assets/tavern.jpg" alt="Harbour Tavern">
     <div class="scene-vignette"></div>
     <div class="bard-notes"><span>♪</span><span>♫</span></div>
+    <button type="button" class="hotspot${state.tavSel === 'quests' ? ' active' : ''}" data-tav="quests" style="left:34%;top:3%;width:17%;height:35%;padding:0">
+      ${boardPicture(state.docked)}<span class="hs-label">${p.pirate ? 'Dirty Work' : 'Quests'}</span>
+    </button>
     <button type="button" class="hotspot${state.tavSel === 'bartender' ? ' active' : ''}" data-tav="bartender" style="left:2%;top:16%;width:30%;height:76%">
       <span class="hs-label">${p.pirate ? 'Shady Fixer' : 'Bartender'}</span>
       <span class="hs-sub">${p.pirate ? 'Clear your bounty' : 'Charts & cove rumours'}</span>
     </button>
-    <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:16%;width:32%;height:76%">
+    <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:39%;width:32%;height:53%">
       <span class="hs-label">${p.pirate ? 'Buccaneers' : 'Sailors'}</span>
       <span class="hs-sub">Hire crew (${Math.floor(p.crewAvail)} available)</span>
     </button>
@@ -161,7 +166,8 @@ export function renderPortPanel() {
     }
   } else if (state.portTab === 'tavern') {
     scene = tavernSceneSVG(p);
-    if (state.tavSel === 'bartender') {
+    if (state.tavSel === 'quests') drawer = boardDrawer(state.docked);
+    else if (state.tavSel === 'bartender') {
       drawer = p.pirate ? `<h3>Shady Fixer</h3>
         <div class="trade-row">
           <div class="sub" style="margin:0" data-k="bribeInfo"></div>
@@ -228,6 +234,8 @@ export function renderPortPanel() {
     }
   }
 
+  if (state.portTab === 'overview' && finished.length) drawer = `<div class="quest-done"><b>Quest complete</b> · ${finished.join(' · ')}</div>${drawer}`;
+
   const backBtn = state.portTab !== 'overview' ? `<button class="back-btn" data-tab="overview">← Harbour</button>` : '';
   // Re-rendering replaces the buttons, so remember which one had keyboard focus
   const hadFocus = panel.contains(document.activeElement);
@@ -258,19 +266,21 @@ export function renderPortPanel() {
       <div class="p-stage">${scene}</div>
       <div class="p-drawer">${drawer}</div>
     </div>`;
-  cells = {};
+  cells = {}; shownQuests = boardKey();
   panel.querySelectorAll('[data-k]').forEach(el => { cells[el.dataset.k] = el; });
   refreshPanel();
   animatePort(true);
   if (hadFocus) ((focusSel && panel.querySelector(focusSel)) || panel.querySelector('.scene-wrap .active') || panel.querySelector('.scene-wrap button')).focus();
 }
 
+let finished = []; // quests completed by docking here, shown at the top of the welcome
 export function openPanel(pi) {
   state.docked = pi; state.lastPort = pi; player.v = 0; state.sailLevel = 0; state.spyglass = false; state.showMap = false;
-  state.portTab = 'overview'; state.marketSel = 0; state.tavSel = 'crew'; state.yardSel = 'repair';
+  state.portTab = 'overview'; state.marketSel = 0; state.tavSel = 'quests'; state.yardSel = 'repair';
   ports[pi].visited = true; ports[pi].charted = true; state.chartDirty = true;
   audio.dock();
   panel.style.display = 'flex';
+  finished = settleQuests(pi).map(q => `${describe(q).title}: ${q.reward} gold`);
   renderPortPanel();
   autosave();
 }
@@ -316,7 +326,10 @@ export function refreshPanel() {
         : `Port stock: ${Math.floor(p.stock[i])} · Buy: ${buyPrice(p, i)}g · Sell: ${sellPrice(p, i)}g · In your hold: ${player.cargo[i]}`;
     }
   } else if (state.portTab === 'tavern') {
-    if (state.tavSel === 'crew' && cells.crewInfo) {
+    if (state.tavSel === 'quests') {
+      if (shownQuests !== boardKey()) return renderPortPanel(); // a deadline passed
+      refreshDeadlines(cells);
+    } else if (state.tavSel === 'crew' && cells.crewInfo) {
       const avail = Math.floor(p.crewAvail);
       cells.crewInfo.textContent = `${p.pirate ? 'Cutthroats' : 'Sailors'} looking for work: ${avail} · ${p.crewCost} gold each`;
       cells.crewStatus.textContent = player.crew < player.maxCrew * 0.5
@@ -387,6 +400,15 @@ panel.addEventListener('click', e => {
   if (act === 'buy' || act === 'sell') {
     const moved = (act === 'buy' ? buyGoods : sellGoods)(p, +b.dataset.g, n);
     if (moved > 0) { audio.coin(act === 'sell'); renderPortPanel(); return; }
+    if (act === 'buy' && promised(+b.dataset.g)) toast(`${p.name} has no ${GOODS[+b.dataset.g].n.toLowerCase()} to spare. You promised to bring some.`);
+  } else if (act === 'takeQuest') {
+    const q = takeQuest(p, b.dataset.q);
+    if (!q) toast('Nobody has heard from that captain lately. Try again later.');
+    else { audio.chart(); toast(`Quest taken: ${describe(q).title}.`); settleQuests(state.docked); autosave(); }
+    return renderPortPanel();
+  } else if (act === 'dropQuest') {
+    abandonQuest(b.dataset.q);
+    return renderPortPanel();
   } else if (act === 'hire') {
     if (hireCrew(p, n) > 0) audio.coin(false);
   } else if (act === 'prov') {

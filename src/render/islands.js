@@ -76,8 +76,13 @@ export function drawReef(d) {
   const { x, y, s } = d;
   const surf = 0.5 + 0.5 * Math.sin(state.time * 2.2 + x * 0.05);
   ctx.strokeStyle = `rgba(235, 250, 255, ${(0.22 + surf * 0.26).toFixed(2)})`;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(x, y, s + 2.5 + surf * 3.5, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 1.7; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) { // surf breaks around the rock in uneven curls
+    const a = d.a + i * 2.1 + Math.sin(x + i) * 0.4, r = s * (0.95 + 0.14 * Math.sin(y + i * 2)) + surf * 2.5;
+    ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.9); ctx.ellipse(x, y, r, r * 0.9, 0, a, a + 1.1 + 0.5 * Math.sin(x * 3 + i));
+  }
+  ctx.stroke();
   ctx.drawImage(cragSpr, x - s * 1.1, y - s * 1.1, s * 2.2, s * 2.2);
 }
 

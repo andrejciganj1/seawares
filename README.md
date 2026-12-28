@@ -10,6 +10,7 @@
 - Port prices that react to what you, and around a hundred other merchants, buy and sell.
 - Ports that grow into cities when trade is good, and shrink and burn when raiders take their merchants. You see it on the sea, on the chart, through the spyglass and in harbour.
 - Rich ports that crave cloth, tea, spice and pearls, and fishing boats that keep every port fed.
+- Quests on the notice board of every tavern, from urgent letters and treasure maps to work no honest captain would take.
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail.
 - A crew that needs food and water, and a ship you can repair and upgrade.
@@ -23,6 +24,22 @@ Every cargo bought or sold raises a port's trade, and yours count for more than 
 Richer ports are harder to please. An outpost asks for grain, salt and timber; a village adds cloth, a town iron and tea, and a major port spice and pearls. The wealthier the port, the faster it uses its luxuries up. When they run short it stops growing or slips back, so a luxury it is asking for fetches a good price and helps it more than another load of grain.
 
 Small fishing boats work the waters around every lawful port, and there are more of them as it grows. Their catch makes food cheaper and spares the grain stores. They run for harbour when raiders come near, and sinking one makes you notorious.
+
+## Quests
+
+The notice board in a tavern offers two or three quests at a time, and you can take on three at once. What is on it depends on the port: one that runs short of something asks for it, and one that suffers from raiders puts a price on a captain's head.
+
+| Quest | What to do |
+|---|---|
+| Letter | Reach another port before time runs out |
+| Relief | Bring goods the port is short of. It pays better than the market and helps the port grow |
+| Wanted captain | Sink a named raider, who has more guns and a stronger hull |
+| Treasure map | Drop anchor at the X |
+| Contraband (coves) | Slip crates into a lawful port while the wardens hunt you |
+| Plunder (coves) | Bring goods, no questions asked |
+| Merchants (coves) | Sink them, and live with the consequences |
+
+A red seal marks where to go, at sea, on the chart and through the spyglass. Letters and contraband are lost if your ship goes down.
 
 ## Controls
 
@@ -60,7 +77,7 @@ Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sou
 |---|---|
 | `src/state.js` | Shared game state |
 | `src/world/` | Islands, ports, pathfinding, town plans (`town.js`) and how ports grow (`growth.js`) |
-| `src/sim/` | Ships, combat, storms, AI and the update loop |
+| `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`) and the update loop |
 | `src/render/` | Drawing. `style.js` and `models.js` hold the colours and buildings every view shares |
 | `src/ui/` | HUD and port screens |
 | `src/trade.js`, `src/economy.js` | Trading rules and prices |
@@ -69,7 +86,7 @@ Plain JavaScript modules, Canvas 2D and Web Audio, with no dependencies. All sou
 ## Artwork
 
 The market, tavern and shipyard scenes, and the harbour and cove pictures the game no longer shows, were created with Google generative AI.
-The ship sprites and the ocean texture were created with generative AI too, using ChatGPT (Astra 6.3 model).
+The ship sprites were created with generative AI too, using ChatGPT (Astra 6.3 model).
 
 ## Licence
 

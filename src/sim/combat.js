@@ -4,7 +4,9 @@ import { balls, parts, crates, state, player } from '../state.js';
 import { audio } from '../audio.js';
 import { ports } from '../world/ports.js';
 import { recordRaid, recordRaiderSunk } from '../world/growth.js';
+import { smuggling } from '../economy.js';
 import { crewFactor } from './ships.js';
+import { shipSunk, loseCarried } from './quests.js';
 import { toast } from '../ui/toast.js';
 
 export function fire(s, side) {
@@ -41,7 +43,8 @@ export function tryFire(s, t) {
 export function hostile(a, b) {
   if (a === b || b.dead) return false;
   if (a.kind === 'raider') return b.kind !== 'raider';
-  if (a.kind === 'warden') return b.kind === 'raider' || (b === player && state.notoriety >= 40);
+  // Wardens leave a named captain to whoever took the bounty
+  if (a.kind === 'warden') return (b.kind === 'raider' && !b.captain) || (b === player && (state.notoriety >= 40 || smuggling()));
   if (a.kind === 'trader') return a.enemy === b && a.enemyT > 0;
   return false;
 }
@@ -82,7 +85,7 @@ function sink(v, owner) {
   audio.sink(v.x, v.y, v === player);
   for (let i = 0; i < 18; i++) parts.push({ x: v.x, y: v.y, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, life: 1.2, max: 1.2, r: 6, col: i % 2 ? '255,170,60' : '80,70,60' });
   const drop = (good, qty) => { if (qty > 0) crates.push({ x: v.x + (Math.random() - 0.5) * 50, y: v.y + (Math.random() - 0.5) * 50, good, qty, life: 120 }); };
-  if (v === player) { state.deathT = 3.5; toast('Your ship was sunk!'); return; }
+  if (v === player) { state.deathT = 3.5; const lost = loseCarried(); toast(`Your ship was sunk!${lost.length ? ` Lost with it: ${lost.join(', ')}.` : ''}`); return; }
   v.cargo.forEach((q, g) => drop(g, Math.floor(q * 0.6)));
   if (v.kind === 'raider') { drop(-1, 30 + Math.floor(Math.random() * 70)); drop(-2, 6 + Math.floor(Math.random() * 10)); drop(Math.floor(Math.random() * G), 4 + Math.floor(Math.random() * 10)); v.respawn = 30; }
   else if (v.kind === 'trader') v.respawn = 20;
@@ -91,4 +94,5 @@ function sink(v, owner) {
     if (v.kind === 'raider') { const b = 80 + Math.floor(Math.random() * 80); state.gold += b; state.notoriety = Math.max(0, state.notoriety - 15); toast(`Raider sunk! Bounty: ${b} gold`); }
     else { state.notoriety = Math.min(100, state.notoriety + 30); toast(v.kind === 'trader' ? 'You sank a merchant. The wardens will hear of it.' : 'You sank a warden ship!'); }
   }
+  shipSunk(v, owner);
 }

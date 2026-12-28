@@ -91,6 +91,8 @@ ports.forEach(p => {
   p.charted = false;
   p.visited = false;
   p.chartBought = false;
+  p.offers = null; // quests on the tavern's notice board, see sim/quests.js
+  p.offersAt = 0;
   p.pirate = false;
   // Place visible resource landmarks on the island matching what this port produces
   p.landmarks = [];

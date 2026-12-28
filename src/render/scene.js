@@ -7,11 +7,12 @@ import { zoom, ctx, W, H } from './canvas.js';
 import { drawPeriodMap } from './chart.js';
 import { readyIsland, tendIslands } from './islandCache.js';
 import { drawReef, drawLandmark } from './islands.js';
-import { oceanImg, streaks, drawWaves } from './ocean.js';
+import { drawSea, streaks, drawWaves } from './ocean.js';
 import { afloat } from '../sim/fishing.js';
 import { drawShip, drawFisher } from './ships.js';
 import { cloudSpr, stormSpr, puffSpr, flashSpr } from './sprites.js';
 import { drawTownGround, drawTown, drawTownName } from './towns.js';
+import { drawQuestsAtSea } from './questMarks.js';
 import { drawSpyglass } from './spyglass.js';
 
 let table = null;
@@ -36,23 +37,10 @@ export function render() {
   tendIslands(vx0, vy0, vw, vh);
   if (state.showMap) return drawChartTable(); // the chart and spyglass fill the view, so there is no need to paint the sea behind them
   if (state.spyglass) { ctx.fillStyle = '#12242e'; ctx.fillRect(0, 0, W, H); drawSpyglass(); return; }
-  if (!oceanImg) { ctx.fillStyle = '#163f5b'; ctx.fillRect(0, 0, W, H); }
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-player.x, -player.y);
 
-  // Seamless painted watercolor-and-oil ocean tile via direct GPU drawImage quads
-  if (oceanImg) {
-    const ts = 512;
-    const ox = ((Math.cos(state.windA) * state.time * 4) % ts + ts) % ts;
-    const oy = ((Math.sin(state.windA) * state.time * 4) % ts + ts) % ts;
-    const xStart = Math.floor((vx0 - ox) / ts) * ts + ox;
-    const yStart = Math.floor((vy0 - oy) / ts) * ts + oy;
-    for (let ty = yStart; ty < vy0 + vh; ty += ts) {
-      for (let tx = xStart; tx < vx0 + vw; tx += ts) {
-        ctx.drawImage(oceanImg, tx, ty, ts, ts);
-      }
-    }
-  }
+  drawSea(vx0, vy0, vw, vh);
 
   const vis = (o, m) => o.x > vx0 - m && o.x < vx0 + vw + m && o.y > vy0 - m && o.y < vy0 + vh + m;
 
@@ -68,11 +56,11 @@ export function render() {
   drawWaves(vx0, vy0, vw, vh);
 
   // sea current streaks
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 2.2;
   ctx.lineCap = 'round';
   for (const st of streaks) {
     if (st.pts.length < 4 || isLand(st.x, st.y)) continue;
-    const a = Math.sin((st.life / st.max) * Math.PI) * 0.22;
+    const a = Math.sin((st.life / st.max) * Math.PI) * 0.13;
     ctx.strokeStyle = `rgba(205,238,255,${a.toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(st.pts[0], st.pts[1]);
@@ -137,6 +125,7 @@ export function render() {
   for (const b of boats) if (vis(b, 40) && afloat(b)) drawFisher(b);
   for (const s of ships) if (!s.dead && vis(s, 80)) drawShip(s);
   for (let i = 0; i < NP; i++) if (vis(ports[i], 420)) drawTownName(ports[i], i);
+  drawQuestsAtSea(vis);
 
   ctx.fillStyle = '#16181c';
   for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, TAU); ctx.fill(); }
@@ -202,7 +191,7 @@ export function render() {
 
   // screen-space storm gloom (approaching & inside) & lightning flash
   if (state.stormDark > 0.01) {
-    ctx.fillStyle = `rgba(6, 12, 22, ${(state.stormDark * 0.62).toFixed(3)})`;
+    ctx.fillStyle = `rgba(6, 12, 22, ${(state.stormDark * 0.48).toFixed(3)})`;
     ctx.fillRect(0, 0, W, H);
   }
   if (state.lightningA > 0.01) {

@@ -11,6 +11,7 @@ import { revealChart } from '../render/chart.js';
 import { updateStreaks } from '../render/ocean.js';
 import { updateTrader, updateFighter } from './ai.js';
 import { updateBoats, hitBoat } from './fishing.js';
+import { updateQuests } from './quests.js';
 import { damage } from './combat.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
@@ -119,6 +120,7 @@ export function update(dt) {
   }
 
   updateBoats(dt);
+  updateQuests();
 
   // ship-to-ship collisions
   for (let i = 0; i < ships.length; i++) {

@@ -8,6 +8,7 @@ import { trend } from '../world/growth.js';
 import { drawSprite } from './models.js';
 import { ground, water, mix, INK } from './style.js';
 import { ctx } from './canvas.js';
+import { drawQuestsOnChart, drawSeal } from './questMarks.js';
 import { spyRanges } from './spyglass.js';
 
 const CM = 1080; // chart resolution
@@ -247,6 +248,8 @@ export function drawPeriodMap(x, y, size) {
     }
   }
 
+  drawQuestsOnChart(x, y, sc);
+
   // Player vessel marker + spyglass sighting range rings + storms
   const px = x + player.x * sc, py = y + player.y * sc;
   const sr = spyRanges();
@@ -307,7 +310,7 @@ export function drawPeriodMap(x, y, size) {
   ctx.fillText('growing', kx + 26, ky + 40); ctx.fillText('shrinking', kx + 106, ky + 40); ctx.fillText('raided', kx + 184, ky + 40);
   ctx.strokeStyle = 'rgb(122, 52, 30)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.setLineDash([0.5, 5.5]);
   ctx.beginPath(); ctx.moveTo(kx + 13, ky + 54); ctx.lineTo(kx + 48, ky + 54); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillText('merchants under way', kx + 56, ky + 58);
+  ctx.fillText('merchants', kx + 56, ky + 58); drawSeal(ctx, kx + 137, ky + 54, 6); ctx.fillText('your quests', kx + 149, ky + 58);
   ctx.font = 'italic 11px Georgia'; ctx.textAlign = 'center'; ctx.fillText('Press M or Esc to fold chart', kx + cw / 2, ky + 78);
   ctx.restore();
 }
