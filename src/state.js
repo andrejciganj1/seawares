@@ -23,6 +23,7 @@ export const state = {
   anchorTarget: false,
   food: FOOD_CAP,
   water: WATER_CAP,
+  rum: 0, // drunk alongside the water, and good for morale
   ammo: 20,
   starveT: 0,
   lowProvWarnT: 0,

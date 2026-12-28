@@ -60,6 +60,7 @@ export const PATRON = {
 export const PURSE_CAP = 500; // most a trading house keeps aside for the player
 export const CONTRABAND = 8; // hold space taken by one lot of smuggled goods
 export const FOOD_CAP = 50, WATER_CAP = 50, FOOD_PRICE = 2, WATER_PRICE = 1, BALL_PRICE = 2;
+export const RUM_CAP = 25, RUM_PRICE = 4;
 export const UPG = {
   hull: { label: 'Reinforce hull (+40)', cost: 150, max: 2 },
   cannons: { label: 'Add cannons (+2)', cost: 200, max: 2 },

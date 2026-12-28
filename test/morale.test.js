@@ -9,14 +9,14 @@ const { ports, lawfulPorts } = await import('../src/world/ports.js');
 const M = await import('../src/sim/morale.js');
 const { fire, damage } = await import('../src/sim/combat.js');
 const { stepShip, resetShip } = await import('../src/sim/ships.js');
-const { buyFood, replaceFood } = await import('../src/trade.js');
+const { buyFood, replaceFood, buyRum, buyWater } = await import('../src/trade.js');
 const { serialize, restore } = await import('../src/save.js');
 const { openPanel, closePanel, renderPortPanel } = await import('../src/ui/port.js');
 
 const host = lawfulPorts.find(i => M.musicianAt(i));
 const settle = seconds => { for (let i = 0; i < seconds * 10; i++) M.updateMorale(0.1); };
 beforeEach(() => {
-  Object.assign(state, { gold: 1000, docked: -1, food: 50, water: 50, playerStorm: 0, morale: 50, musician: null, lastMusician: '', moraleWarned: false, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0, foodAge: 0, ammo: 20, quests: [], paused: false });
+  Object.assign(state, { gold: 1000, docked: -1, food: 50, water: 50, rum: 0, playerStorm: 0, morale: 50, musician: null, lastMusician: '', moraleWarned: false, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0, foodAge: 0, ammo: 20, quests: [], paused: false });
   Object.assign(player, { dead: false, hp: 100, crew: 16, rl: 0, rr: 0 });
 });
 
@@ -151,4 +151,21 @@ test('saves from before wages and sickness still load', () => {
   assert.equal(restore({ ...snap, crew: { morale, musician, lastMusician } }), true);
   assert.equal(state.owed, 0); assert.equal(state.sick, 0);
   assert.equal(restore({ ...snap, crew: { ...snap.crew, owed: 'x' } }), false);
+});
+test('rum costs more than water, cheers the crew and stretches the water', () => {
+  state.water = 40; buyWater(10); const water = 1000 - state.gold; buyRum(10);
+  assert.ok(1000 - state.gold - water > water);
+  assert.ok(M.restingMorale() > 50);
+  M.quench(4);
+  assert.equal(state.water, 47); assert.equal(state.rum, 9);
+  buyRum(99); assert.equal(state.rum, 25);
+});
+test('with the water gone the crew lives on rum, and only then goes thirsty', () => {
+  Object.assign(state, { water: 1, rum: 20 });
+  M.quench(10);
+  assert.equal(state.water, 0); assert.equal(state.rum, 11);
+  assert.ok(M.restingMorale() > 50);
+  M.quench(20);
+  assert.equal(state.rum, 0);
+  assert.ok(M.influences().some(([why]) => why === 'thirst'));
 });

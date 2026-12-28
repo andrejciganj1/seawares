@@ -13,7 +13,7 @@ import { updateBoats, hitBoat } from './fishing.js';
 import { updateBatteries } from './battery.js';
 import { updateQuests } from './quests.js';
 import { damage } from './combat.js';
-import { updateMorale, loseSailors, newCrew } from './morale.js';
+import { updateMorale, loseSailors, newCrew, drink, quench } from './morale.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
 import { refreshPanel } from '../ui/port.js';
@@ -92,18 +92,18 @@ export function update(dt) {
     // Crew consumes food & water while at sea
     const mouths = player.crew * HULLS.sloop.crew / HULLS[state.ship].crew; // bigger ships carry bigger barrels
     state.food = Math.max(0, state.food - mouths * 0.010 * dt);
-    state.water = Math.max(0, state.water - mouths * 0.014 * dt);
-    if ((state.food < FOOD_CAP * 0.15 || state.water < WATER_CAP * 0.15) && state.lowProvWarnT <= 0) {
+    quench(mouths * 0.014 * dt);
+    if ((state.food < FOOD_CAP * 0.15 || drink() < WATER_CAP * 0.15) && state.lowProvWarnT <= 0) {
       state.lowProvWarnT = 25;
-      toast(state.water < state.food ? 'Fresh water is running low!' : 'Food rations are running low!');
+      toast(drink() < state.food ? 'Fresh water is running low!' : 'Food rations are running low!');
     }
-    if (state.food <= 0 || state.water <= 0) {
+    if (state.food <= 0 || drink() <= 0) {
       state.starveT += dt;
       if (state.starveT >= 12) {
         state.starveT = 0;
         if (player.crew > 1) {
           const m = loseSailors(1), who = m ? `Your ${m.role} ${m.name}` : 'A crewman';
-          toast(state.water <= 0 ? `${who} succumbed to thirst! Reach a port!` : `${who} starved! Reach a port!`);
+          toast(drink() <= 0 ? `${who} succumbed to thirst! Reach a port!` : `${who} starved! Reach a port!`);
         }
       }
     } else state.starveT = 0;
