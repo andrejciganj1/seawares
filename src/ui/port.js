@@ -193,7 +193,7 @@ export function renderPortPanel() {
       drawer = `<h3>Provisions Stand</h3>
         <div class="trade-row">
           <div><div class="sub" style="margin:0" data-k="provInfo"></div>
-            <div class="sub" style="margin:2px 0 0">Rum (${RUM_PRICE}g) makes the water last longer and keeps the crew cheerful as long as there is some aboard.</div></div>
+            <div class="sub" style="margin:2px 0 0">Rum (${RUM_PRICE}g, at most ${RUM_CAP} aboard) makes the water last longer and keeps the crew cheerful as long as there is some aboard.</div></div>
           <div>
             <button data-act="prov" data-p="food" data-n="10" data-k="food10"></button>
             <button data-act="prov" data-p="water" data-n="10">+10 Water (${10 * WATER_PRICE}g)</button>
@@ -379,7 +379,7 @@ export function refreshPanel() {
     cells.water.textContent = `${Math.floor(state.water)} / ${WATER_CAP}`;
     cells.water.className = drink() < WATER_CAP * 0.2 ? 'warn' : '';
   }
-  if (cells.rum) cells.rum.textContent = `${Math.ceil(state.rum)} / ${RUM_CAP}`;
+  if (cells.rum) cells.rum.textContent = Math.ceil(state.rum);
   if (state.portTab === 'market') {
     if (state.marketSel === 'prov') {
       const fp = foodPrice(p), fNeed = Math.ceil(FOOD_CAP - state.food), wNeed = Math.ceil(WATER_CAP - state.water);
