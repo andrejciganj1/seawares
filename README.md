@@ -48,7 +48,18 @@ A crew in good spirits trims the sails and works the guns faster. At its best yo
 
 Left alone, morale settles at 50. With a musician aboard it settles at 80. Many taverns, larger ports most of all, have a fiddler, piper or drummer looking for a ship for 120 gold. One is enough, and they can be lost in a fight like any other sailor.
 
-Sinking raiders and finishing quests raise morale for a while. Losing sailors, running short of food or water, and heavy storms lower it.
+Defeating any ship and finishing a quest raise morale for a while, and losing sailors lowers it. These wear it down for as long as they last:
+
+| Cause | What to do about it |
+|---|---|
+| Too much fighting | Rest. One fight does no harm, several in a row do. Weariness passes quickly in port |
+| Unpaid wages | Wages are 2 gold per sailor every 3 minutes at sea. If you cannot pay, you owe the crew until you settle up in a tavern |
+| Stale food | Food starts to go stale after 2.5 minutes at sea. Buy fresh food at a market |
+| Sickness | Stale food makes sailors ill. They cannot work, and recover slowly on fresh food or quickly in port |
+| Short rations, hunger and thirst | Fill up in port |
+| Heavy storms | Sail out of them |
+
+The *Sailors* table in a tavern shows what is moving morale and by how much.
 
 ## What to spend gold on
 

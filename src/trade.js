@@ -36,10 +36,18 @@ export function hireCrew(p, n) {
 export function buyFood(p, n) {
   const fp = foodPrice(p), can = Math.min(n, Math.ceil(FOOD_CAP - state.food), Math.floor(state.gold / fp));
   if (can <= 0) return 0;
-  state.gold -= can * fp; state.food = Math.min(FOOD_CAP, state.food + can);
+  state.gold -= can * fp;
+  state.foodAge *= state.food / (state.food + can); // fresh food mixes with what is left of the old
+  state.food = Math.min(FOOD_CAP, state.food + can);
   useStock(p, 0, can * 0.15);
   useStock(p, 2, can * 0.08);
   return can;
+}
+/** Throw out food that has gone off and fill the barrels afresh. */
+export function replaceFood(p) {
+  if (state.gold < FOOD_CAP * foodPrice(p)) return 0;
+  state.food = 0;
+  return buyFood(p, FOOD_CAP);
 }
 export function buyWater(n) {
   const can = Math.min(n, Math.ceil(WATER_CAP - state.water), Math.floor(state.gold / WATER_PRICE));

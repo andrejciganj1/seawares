@@ -8,12 +8,12 @@ import { drawHarbour } from '../render/harbour.js';
 import { view3d } from '../render/view3d.js';
 import { audio } from '../audio.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
-import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST } from '../sim/morale.js';
+import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST, WAGE, PAY_T, fitHands, staleness, influences, restingMorale, payOwed } from '../sim/morale.js';
 import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
 import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { autosave, saveGame } from '../save.js';
-import { buyGoods, sellGoods, hireCrew, buyFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
+import { buyGoods, sellGoods, hireCrew, buyFood, replaceFood, buyWater, buyShot, repairHull, payBribe, buyUpgrade, buyShip, fundWork, collectPurse } from '../trade.js';
 import { toast } from './toast.js';
 
 const panel = $('panel');
@@ -81,6 +81,11 @@ function tavernScene(p) {
   </div>`;
 }
 
+/** Why morale is heading where it is, in one line. */
+function moraleReasons() {
+  const list = influences(), to = Math.round(restingMorale());
+  return `Heading for ${to}: 50 to begin with${list.map(([why, n]) => `, ${why} ${n > 0 ? '+' : '−'}${Math.abs(n)}`).join('')}. Victories and quests lift it for a while.`;
+}
 function musicianRow() {
   const mine = state.musician, m = mine ?? musicianAt(state.docked);
   const text = mine ? `<b>${m.name}</b>, your ${m.role}, plays the ${m.instrument} for the crew and keeps their spirits up.`
@@ -191,6 +196,7 @@ export function renderPortPanel() {
           <div>
             <button data-act="prov" data-p="food" data-n="10" data-k="food10"></button>
             <button data-act="prov" data-p="water" data-n="10">+10 Water (${10 * WATER_PRICE}g)</button>
+            <button data-act="freshFood" data-k="freshFood" hidden></button>
             <button data-act="prov" data-p="all" data-n="999" data-k="resupply"></button>
           </div>
         </div>`;
@@ -235,11 +241,14 @@ export function renderPortPanel() {
             <div class="sub" style="margin:0" data-k="crewInfo"></div>
             <div class="sub" style="margin:2px 0 0" data-k="crewStatus"></div>
             <div class="sub" style="margin:2px 0 0" data-k="moraleInfo"></div>
+            <div class="sub" style="margin:2px 0 0" data-k="moraleWhy"></div>
+            <div class="sub" style="margin:2px 0 0" data-k="wageInfo"></div>
           </div>
           <div>
             <button data-act="hire" data-n="1" data-k="hire1"></button>
             <button data-act="hire" data-n="5">Hire 5</button>
             <button data-act="hire" data-n="99">Fill crew</button>
+            <button data-act="payOwed" data-k="payOwed" hidden></button>
           </div>
         </div>${musicianRow()}`;
     }
@@ -348,8 +357,8 @@ export function refreshPanel() {
   if (cells.hold) cells.hold.textContent = `${cargoUsed()} / ${state.hold}`;
   if (cells.hull) cells.hull.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
   if (cells.crew) {
-    cells.crew.textContent = `${player.crew} / ${player.maxCrew}`;
-    cells.crew.className = player.crew < player.maxCrew * 0.5 ? 'warn' : '';
+    cells.crew.textContent = `${player.crew} / ${player.maxCrew}${state.sick ? ` (${state.sick} sick)` : ''}`;
+    cells.crew.className = fitHands(player) < player.maxCrew * 0.5 ? 'warn' : '';
   }
   if (cells.morale) {
     cells.morale.textContent = `${moraleWord()} (${Math.round(state.morale)})`;
@@ -374,6 +383,10 @@ export function refreshPanel() {
       cells.provInfo.textContent = p.pirate
         ? `Smuggled provisions: Food ${Math.floor(state.food)}/${FOOD_CAP} (${fp}g) · Water ${Math.floor(state.water)}/${WATER_CAP} (${WATER_PRICE}g)`
         : `Uses Grain & Salt: Food ${Math.floor(state.food)}/${FOOD_CAP} (${fp}g) · Water ${Math.floor(state.water)}/${WATER_CAP} (${WATER_PRICE}g)`;
+      cells.freshFood.hidden = staleness() === 0;
+      cells.freshFood.disabled = state.gold < FOOD_CAP * fp;
+      cells.freshFood.textContent = `Throw out stale food, fill with fresh (${FOOD_CAP * fp}g)`;
+      if (staleness() > 0) cells.provInfo.textContent += ' · Your food is going stale';
       cells.food10.textContent = `+10 Food (${10 * fp}g)`;
       cells.resupply.textContent = allCost > 0 ? `Fill both (${allCost}g)` : 'Provisions full';
     } else if (cells.standInfo) {
@@ -397,10 +410,14 @@ export function refreshPanel() {
     } else if (state.tavSel === 'crew' && cells.crewInfo) {
       const avail = Math.floor(p.crewAvail);
       cells.crewInfo.textContent = `${p.pirate ? 'Cutthroats' : 'Sailors'} looking for work: ${avail} · ${p.crewCost} gold each`;
-      cells.crewStatus.textContent = player.crew < player.maxCrew * 0.5
+      cells.crewStatus.textContent = fitHands(player) < player.maxCrew * 0.5
         ? 'Your ship is short-handed! Sails, anchor, and cannons are slowed.'
-        : `Current crew: ${player.crew} / ${player.maxCrew} (full efficiency)`;
+        : `Current crew: ${player.crew} / ${player.maxCrew} ${state.sick ? `(${state.sick} sick, resting ashore)` : '(full efficiency)'}`;
       cells.moraleInfo.textContent = `Morale: ${moraleWord().toLowerCase()} (${Math.round(state.morale)}). Sailing speed ${percent(speedFactor(player), 'faster', 'slower')}, guns reload ${percent(gunFactor(player), 'faster', 'slower')}.`;
+      cells.moraleWhy.textContent = moraleReasons();
+      cells.wageInfo.textContent = `Wages: ${player.crew * WAGE} gold every ${PAY_T / 60} minutes at sea.${state.owed ? ` You owe ${state.owed} gold.` : ''}`;
+      cells.payOwed.hidden = !state.owed; cells.payOwed.disabled = state.gold < 1;
+      cells.payOwed.textContent = `Pay what you owe (${Math.min(state.owed, state.gold)}g)`;
       if (cells.musician) cells.musician.disabled = state.gold < MUSICIAN_COST;
       cells.hire1.textContent = `Hire 1 (${p.crewCost}g)`;
     } else if (state.tavSel === 'bartender') {
@@ -484,6 +501,10 @@ panel.addEventListener('click', e => {
     return renderPortPanel();
   } else if (act === 'hire') {
     if (hireCrew(p, n) > 0) audio.coin(false);
+  } else if (act === 'payOwed') {
+    if (payOwed() > 0) { audio.coin(false); toast(state.owed ? `You still owe the crew ${state.owed} gold.` : 'The crew has been paid in full.'); }
+  } else if (act === 'freshFood') {
+    if (replaceFood(p) > 0) audio.coin(false);
   } else if (act === 'musician') {
     const m = hireMusician(state.docked);
     if (m) { audio.coin(false); toast(`${m.name} brings a ${m.instrument} aboard.`); autosave(); renderPortPanel(); return; }

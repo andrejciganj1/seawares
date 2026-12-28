@@ -11,12 +11,12 @@ import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { damage } from './combat.js';
 import { launchBoats } from './fishing.js';
-import { speedFactor } from './morale.js';
+import { speedFactor, fitHands } from './morale.js';
 import { stormAt } from './storms.js';
 
 export function crewFactor(s) {
   const half = s.maxCrew * 0.5;
-  return s.crew >= half ? 1 : 0.42 + 0.58 * (s.crew / half);
+  return fitHands(s) >= half ? 1 : 0.42 + 0.58 * (fitHands(s) / half);
 }
 
 function findClearBerth(cx, cy, self, minSep = 56) {

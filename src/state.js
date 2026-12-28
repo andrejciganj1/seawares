@@ -41,6 +41,12 @@ export const state = {
   yardSel: 'repair',
   morale: 60, // how the crew feels, 0-100, see sim/morale.js
   moraleWarned: false,
+  weary: 0, // from fighting, 0-100
+  sick: 0, // sailors too ill to work
+  sickT: 0, // towards the next one falling ill (above 0) or recovering (below)
+  owed: 0, // wages the crew has not been paid
+  payT: 0, // seconds at sea since the last pay day
+  foodAge: 0, // seconds at sea, on average, of the food in the barrels
   musician: null, // the member of the crew who plays, if any
   lastMusician: '', // the last one hired, who is no longer in the tavern
   quests: [], // taken on and not yet finished, see sim/quests.js

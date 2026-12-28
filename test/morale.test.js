@@ -9,13 +9,14 @@ const { ports, lawfulPorts } = await import('../src/world/ports.js');
 const M = await import('../src/sim/morale.js');
 const { fire, damage } = await import('../src/sim/combat.js');
 const { stepShip, resetShip } = await import('../src/sim/ships.js');
+const { buyFood, replaceFood } = await import('../src/trade.js');
 const { serialize, restore } = await import('../src/save.js');
 const { openPanel, closePanel, renderPortPanel } = await import('../src/ui/port.js');
 
 const host = lawfulPorts.find(i => M.musicianAt(i));
 const settle = seconds => { for (let i = 0; i < seconds * 10; i++) M.updateMorale(0.1); };
 beforeEach(() => {
-  Object.assign(state, { gold: 1000, docked: -1, food: 50, water: 50, playerStorm: 0, morale: 50, musician: null, lastMusician: '', moraleWarned: false, ammo: 20, quests: [], paused: false });
+  Object.assign(state, { gold: 1000, docked: -1, food: 50, water: 50, playerStorm: 0, morale: 50, musician: null, lastMusician: '', moraleWarned: false, weary: 0, sick: 0, sickT: 0, owed: 0, payT: 0, foodAge: 0, ammo: 20, quests: [], paused: false });
   Object.assign(player, { dead: false, hp: 100, crew: 16, rl: 0, rr: 0 });
 });
 
@@ -44,8 +45,8 @@ test('a musician lifts morale and keeps it up, hunger and thirst wear it down', 
   state.gold = M.MUSICIAN_COST;
   assert.ok(M.hireMusician(host));
   assert.equal(state.gold, 0);
-  settle(400);
-  assert.ok(state.morale > plain + 25);
+  state.gold = 1000; state.foodAge = 0; settle(140);
+  assert.ok(state.morale > plain + 20);
   state.water = 0; settle(400);
   assert.ok(state.morale < 40);
 });
@@ -69,10 +70,12 @@ test('losing sailors hurts, and the musician can be among them', () => {
   assert.equal(state.musician, null);
   assert.ok(state.morale < 50);
 });
-test('sinking a raider raises spirits, within bounds', () => {
-  const raider = ships.find(s => s.kind === 'raider' && !s.dead);
-  damage(raider, player, raider.hp + 1);
-  assert.ok(state.morale > 50);
+test('defeating any ship raises spirits, within bounds', () => {
+  for (const kind of ['raider', 'warden', 'trader']) {
+    const foe = ships.find(s => s.kind === kind && !s.dead);
+    state.morale = 50; damage(foe, player, foe.hp + 1);
+    assert.equal(state.morale, 50 + M.CHEER[kind]);
+  }
   M.cheer(500); assert.equal(state.morale, 100);
   M.cheer(-500); assert.equal(state.morale, 0);
 });
@@ -85,7 +88,7 @@ test('morale and the musician are saved, older saves load without them, and brok
   assert.equal(state.musician.name, name);
   const { crew, ...old } = snap;
   assert.equal(restore(old), true);
-  assert.equal(state.morale, M.START_MORALE);
+  assert.equal(state.morale, M.CREW_START.morale);
   assert.equal(state.musician, null);
   for (const bad of [{ ...crew, morale: null }, { ...crew, musician: { ...crew.musician, role: 'cook' } }, { ...crew, musician: { ...crew.musician, name: '<b>' } }]) assert.equal(restore({ ...snap, crew: bad }), false);
 });
@@ -99,4 +102,53 @@ test('the tavern offers the musician and shows what morale does', () => {
   assert.equal(M.deckMusic(), null);
   closePanel();
   assert.equal(M.deckMusic(), state.musician.instrument);
+});
+test('one fight is no hardship, too much fighting wears the crew down, and rest helps', () => {
+  for (let i = 0; i < 6; i++) { player.rl = 0; fire(player, -1); }
+  assert.equal(M.restingMorale(), 50);
+  const raider = ships.find(s => s.kind === 'raider');
+  for (let i = 0; i < 30; i++) { player.hp = 100; player.crew = 16; damage(player, raider, 1); }
+  assert.ok(M.restingMorale() < 35);
+  state.docked = host; settle(120);
+  assert.equal(M.restingMorale(), 50);
+});
+test('wages fall due at sea, what cannot be paid is owed, and owing lowers morale until it is settled', () => {
+  settle(M.PAY_T + 1);
+  assert.equal(state.gold, 1000 - 16 * M.WAGE);
+  state.gold = 5; state.foodAge = 0; settle(M.PAY_T + 1);
+  assert.equal(state.owed, 16 * M.WAGE);
+  assert.equal(state.gold, 5);
+  assert.equal(M.restingMorale() <= 35, true);
+  state.docked = host; const owed = state.owed; settle(400);
+  assert.equal(state.owed, owed); // no pay day in port
+  M.payOwed(); assert.equal(state.gold, 0); assert.equal(state.owed, owed - 5);
+  state.gold = 100; state.foodAge = 0; M.payOwed(); assert.equal(state.owed, 0);
+  assert.equal(M.restingMorale(), 50);
+});
+test('food goes stale, stale food makes sailors sick, which is worse, and fresh food and port cure them', () => {
+  settle(M.FRESH_T - 5); assert.equal(M.staleness(), 0);
+  settle(90);
+  assert.equal(state.sick > 0 || M.staleness() > 0.3, true);
+  settle(240);
+  const why = Object.fromEntries(M.influences());
+  assert.ok(state.sick > 2);
+  assert.ok(why.sickness < why['stale food'] && why['stale food'] < 0, JSON.stringify(why));
+  settle(900); assert.ok(state.sick < player.crew * 0.61);
+  assert.ok(M.fitHands(player) < player.crew);
+  state.docked = host; state.gold = 1000;
+  assert.ok(replaceFood(ports[host]) > 0);
+  assert.equal(M.staleness(), 0);
+  settle(90); assert.equal(state.sick, 0);
+});
+test('fresh food mixes with the old', () => {
+  Object.assign(state, { food: 25, foodAge: 300, docked: host });
+  buyFood(ports[host], 25);
+  assert.ok(Math.abs(state.foodAge - 150) < 1e-9);
+});
+test('saves from before wages and sickness still load', () => {
+  const snap = serialize(), { morale, musician, lastMusician } = snap.crew;
+  state.owed = 99; state.sick = 3;
+  assert.equal(restore({ ...snap, crew: { morale, musician, lastMusician } }), true);
+  assert.equal(state.owed, 0); assert.equal(state.sick, 0);
+  assert.equal(restore({ ...snap, crew: { ...snap.crew, owed: 'x' } }), false);
 });

@@ -6,7 +6,7 @@ import { ports } from '../world/ports.js';
 import { recordRaid, recordRaiderSunk } from '../world/growth.js';
 import { smuggling } from '../economy.js';
 import { crewFactor } from './ships.js';
-import { gunFactor, loseSailors, cheer, CHEER } from './morale.js';
+import { gunFactor, loseSailors, cheer, tire, CHEER, TOIL } from './morale.js';
 import { shipSunk, loseCarried } from './quests.js';
 import { toast } from '../ui/toast.js';
 
@@ -21,6 +21,7 @@ export function fire(s, side) {
     }
     n = Math.min(n, state.ammo);
     state.ammo -= n;
+    tire(TOIL.volley);
     if (state.ammo > 0 && state.ammo <= 6 && state.ammoWarnT <= 0) { toast(`Low on cannonballs (${state.ammo} left)!`); state.ammoWarnT = 6; }
   }
   s[key] = RELOAD / (crewFactor(s) * gunFactor(s));
@@ -52,6 +53,7 @@ export function hostile(a, b) {
 export function damage(v, owner, amt) {
   if (v === player && state.docked >= 0) return;
   v.hp -= amt;
+  if (v === player && owner) tire(TOIL.hit);
   if (v.kind === 'trader' && owner) { v.enemy = owner; v.enemyT = 20; }
   if (owner === player) {
     if (v.kind === 'trader') state.notoriety = Math.min(100, state.notoriety + 6);
@@ -94,7 +96,8 @@ function sink(v, owner) {
   else if (v.kind === 'trader') v.respawn = 20;
   else { drop(-2, 10 + Math.floor(Math.random() * 12)); v.respawn = 45; }
   if (owner === player) {
-    if (v.kind === 'raider') { const b = 80 + Math.floor(Math.random() * 80); state.gold += b; cheer(CHEER.raider); state.notoriety = Math.max(0, state.notoriety - 15); toast(`Raider sunk! Bounty: ${b} gold`); }
+    cheer(CHEER[v.kind]);
+    if (v.kind === 'raider') { const b = 80 + Math.floor(Math.random() * 80); state.gold += b; state.notoriety = Math.max(0, state.notoriety - 15); toast(`Raider sunk! Bounty: ${b} gold`); }
     else { state.notoriety = Math.min(100, state.notoriety + 30); toast(v.kind === 'trader' ? 'You sank a merchant. The wardens will hear of it.' : 'You sank a warden ship!'); }
   }
   shipSunk(v, owner);
