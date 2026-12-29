@@ -179,7 +179,10 @@ function drawNames() {
     const side = x + ctx.measureText(p.name).width / 2 + 9; ctx.font = '11px Georgia';
     if (p.pirate) { write('Pirate Cove', x, py + 10, '#8c1a12'); continue; }
     write(p.produces.map(g => GOODS[g].n).join(', '), x, py + 10, '#2d5a27');
-    if (p.visited) write(`Wants: ${p.wants.map(g => GOODS[g].n).join(', ')}`, x, py + 22, '#8a2b1c');
+    if (p.visited) { // three to a line, so that neighbours do not run into each other
+      const wants = p.wants.map(g => GOODS[g].n);
+      for (let i = 0; i < wants.length; i += 3) write(`${i ? '' : 'Wants: '}${wants.slice(i, i + 3).join(', ')}${i + 3 < wants.length ? ',' : ''}`, x, py + 22 + i * 4, '#8a2b1c');
+    }
     const way = trend(p.town);
     if (way) drawTrend(ctx, side, top - 9, way);
     if (p.town.raid > 0.7) drawFlame(ctx, side + (way ? 12 : 0), top - 4, 1, Math.sin(state.time * 8 + p.x) * 1.2);

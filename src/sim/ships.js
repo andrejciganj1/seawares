@@ -161,7 +161,7 @@ export function stepShip(s, dt, turn, sail) {
   if (s.wakeT <= 0 && Math.abs(s.v) > 15) { s.wakeT = 0.12; s.wake.push(s.x - c * 10, s.y - sn * 10); if (s.wake.length > 26) s.wake.splice(0, 2); }
   else if (Math.abs(s.v) <= 15 && s.wake.length && s.wakeT <= 0) { s.wakeT = 0.12; s.wake.splice(0, 2); }
 }
-const CONTRACT = 0.35; // share of merchants leaving a producer of ingredients who work for a workshop that needs them
+const CONTRACT = 0.5; // share of merchants leaving a producer of ingredients who work for a workshop that needs them
 /** A workshop short of something port `p` makes, and what: they are supplied by contract, as cheap goods would lose out to luxuries. */
 function contract(p) {
   if (Math.random() >= CONTRACT) return null;
