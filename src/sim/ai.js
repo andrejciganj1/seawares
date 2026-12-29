@@ -5,6 +5,7 @@ import { isLand } from '../world/terrain.js';
 import { findPath } from '../world/nav.js';
 import { ports, piratePorts, inHarbour } from '../world/ports.js';
 import { recordDelivery } from '../world/growth.js';
+import { payOrder } from './governor.js';
 import { tryFire, hostile } from './combat.js';
 import { newRoam, stepShip, planTrip } from './ships.js';
 
@@ -76,7 +77,8 @@ export function updateTrader(s, dt) {
     if (s.timer <= 0) planTrip(s);
   } else if (followPath(s, dt, 1)) {
     const p = ports[s.dest];
-    s.cargo.forEach((q, g) => { p.stock[g] += q; if (q) recordDelivery(p, g, q); });
+    s.cargo.forEach((q, g) => { p.stock[g] += q; if (q) { recordDelivery(p, g, q); if (s.ordered) payOrder(p, g, q); } });
+    s.ordered = false;
     s.cargo.fill(0);
     s.port = s.dest; s.state = 'docked'; s.timer = 3 + Math.random() * 5; s.hp = s.maxHp; s.crew = s.maxCrew;
   }

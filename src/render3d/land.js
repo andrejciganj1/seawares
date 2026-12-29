@@ -34,7 +34,7 @@ function plant(b, d) {
   b.add(kinds[Math.floor(r * kinds.length)], d.x, d.y, d.type === 'reef' ? -1 : heightAt(d.x, d.y) - 0.4, { a: r * 40, scale: d.s / (d.type === 'bush' ? 7 : 11) });
 }
 /** Mines, farms and the like, out in the country. */
-function landmark(b, lm) {
+function landmark(b, lm, governed) {
   const { x, y, ang: a = 0 } = lm, z = groundAt(x, y), c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + u * c - v * s, y + u * s + v * c];
   const rows = (w, d, n, colour, h = 2) => { for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const [px, py] = at((k - 1.5) * w / 4, (i - (n - 1) / 2) * d / n); b.box(px, py, groundAt(px, py) - 1, w / 4 + 0.2, d / n * 0.7, h + 1, a, colour); } };
   if (lm.type === 'grain') { rows(56, 40, 8, [226, 188, 88], 3); b.add(shape('windmill'), x, y, z, { scale: 1.4 }); }
@@ -46,6 +46,12 @@ function landmark(b, lm) {
     b.add(shape('warehouse'), x, y, z, { a, scale: 0.9 });
     const q = at(20, -3); b.box(...q, groundAt(...q) - 1, 6, 6, 17, a, [158, 92, 70]); b.box(...q, groundAt(...q) + 15, 7, 7, 2, a, [110, 66, 54]);
     for (let i = 0; i < 6; i++) { const o = at(-6 + (i % 3) * 6, 15 + (i > 2) * 5); b.box(...o, groundAt(...o), 3.6, 3.6, 4.4, a + i, [140, 88, 50]); }
+  }
+  else if (lm.type === 'residence') { // on a terrace cut into the slope, with a hedge along the front
+    let low = z; for (const [u, v] of [[-18, -13], [18, -13], [18, 11], [-18, 11]]) low = Math.min(low, groundAt(...at(u, v)));
+    b.box(x, y, low - 1, 36, 26, z - low + 1.6, a, [176, 178, 128]);
+    b.add(shape('residence', governed ? 1 : 0), x, y, z + 0.4, { a, scale: 1.25 });
+    for (const u of [-14, -9.5, 9.5, 14]) b.box(...at(u, -11.6), z, 4.2, 2.2, 3.2, a, [84, 122, 62]);
   }
   else if (lm.type === 'smithy') { // an open forge under a roof, its coals glowing, with charcoal, firewood and bars of iron outside
     b.add(shape('shed'), x, y, z, { a, scale: 1.25 });
@@ -151,13 +157,15 @@ class Town {
   }
 }
 
+/** What a governor has added to an island, as a key: when it changes the island has to be built again. */
+export const sites = port => port ? `${port.landmarks.length}|${port.town.workshop}|${!!port.town.rule}` : '';
 export class Island {
   constructor(is, port) {
-    this.is = is; this.group = new THREE.Group();
+    this.is = is; this.group = new THREE.Group(); this.sites = sites(port);
     this.group.add(terrain(is));
     const b = new Batch(40000);
     for (const d of is.details) if (d.felledAt === undefined) plant(b, d);
-    for (const lm of port?.landmarks ?? []) landmark(b, lm);
+    for (const lm of port?.landmarks ?? []) landmark(b, lm, !!port.town.rule);
     if (b.n) this.group.add(place(b));
     this.town = port ? new Town(port, this.group) : null;
   }

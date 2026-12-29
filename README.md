@@ -11,6 +11,7 @@
 - Ports that grow into cities when trade is good, and shrink and burn when raiders take their merchants. You see it on the sea, on the chart, through the spyglass and in harbour.
 - Rich ports that crave cloth, tea, spice and pearls, and fishing boats that keep every port fed.
 - Quests on the notice board of every tavern, from urgent letters and treasure maps to work no honest captain would take.
+- A port of your own to govern, with taxes, a treasury and public works.
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail.
 - A crew that needs food and water, sails faster when morale is high, and likes a musician aboard.
@@ -97,6 +98,21 @@ The small boat has no guns and cannot be refitted, but raiders do not think it w
 | Harbour battery | 2,000 | Fires on raiders nearby, and halves the harm of raids |
 | Theatre | 2,800 | Keeps people content when luxuries run short, and draws twice as many sailors |
 
+## Governing a port
+
+Pay for two buildings in a lawful port and its council asks you to be governor. You can hold one such post at a time. A house with your gold flag goes up near the harbour, and the port carries a star at sea and on the chart.
+
+*Govern the port*, on the harbour screen, is where you decide how it is run:
+
+| Decision | What it does |
+|---|---|
+| Taxes | Fill the port's treasury, more of it the richer the port. Low taxes let the port grow a little larger, high ones hold it back |
+| Standing order | The treasury pays merchants extra to bring one good the port needs, such as tools, until there is enough |
+| Warden patrol | Two warden ships keep to the port's waters, for 12 gold a minute |
+| Public works | Any of the buildings above, and one new workshop for the island: a distillery or a smithy |
+
+You receive 15% of the taxes as pay, which waits for you in port. The rest belongs to the port: you can add your own gold to the treasury, but not take any out. You keep the post until you step down, or sink a merchant on the way to or from your port.
+
 ## Controls
 
 | Key | Action |
@@ -134,7 +150,7 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 |---|---|
 | `src/state.js` | Shared game state |
 | `src/world/` | Islands, ports, pathfinding, town plans (`town.js`), how ports grow (`growth.js`) and where goods are made from others (`industry.js`) |
-| `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`) and the update loop |
+| `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`), governing a port (`governor.js`) and the update loop |
 | `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
 | `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |
 | `src/music/` | The tunes as notes (`songs.js`), the band that plays them (`player.js`) and which tune plays where (`index.js`) |

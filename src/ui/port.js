@@ -9,6 +9,8 @@ import { view3d } from '../render/view3d.js';
 import { audio } from '../audio.js';
 import { playTavern, stopTavern, tavernTune } from '../music/index.js';
 import { takeQuest, abandonQuest, settleQuests, describe } from '../sim/quests.js';
+import { governed, worksWanted, collectPay } from '../sim/governor.js';
+import { officeDrawer, refreshOffice, officeAction } from './office.js';
 import { moraleWord, speedFactor, gunFactor, musicianAt, hireMusician, MUSICIAN_COST, WAGE, PAY_T, fitHands, staleness, influences, restingMorale, payOwed, drink } from '../sim/morale.js';
 import { boardDrawer, boardKey, refreshDeadlines } from './questBoard.js';
 import { promised, foodPrice, shotPrice, repairRate, upgCost, buyPrice, sellPrice, ballCap, cargoUsed, shipCost, sellsShips, sellsShip } from '../economy.js';
@@ -21,6 +23,7 @@ const panel = $('panel');
 let cells = {}, shownQuests = '', shownMusician = '';
 const musicianKey = () => (state.musician ?? musicianAt(state.docked))?.id;
 
+const tierName = p => `${STAGES[p.town.stage].n}${p.town.rule ? ' · You govern' : ''}`;
 function harbourScene(p, signs = true) {
   const mLbl = p.pirate ? "Smuggler's Fence" : 'Market';
   const mSub = p.pirate ? 'Fence plunder & provisions' : 'Trade goods & provisions';
@@ -131,6 +134,15 @@ function shipCard(k) {
     <div class="quest-foot"><b data-k="sc_${k}"></b><button data-act="ship" data-s="${k}" data-k="s_${k}">Buy</button></div>
   </div>`;
 }
+/** What it takes to become governor here, or the offer itself. */
+function officeOffer(p) {
+  const mine = governed(), left = worksWanted(p);
+  if (mine === p) return '';
+  if (left) return `<div class="sub" style="margin:9px 0 0">${left === 1 ? 'Pay for one more building' : 'Pay for two buildings'} here and the council will ${mine ? 'think of you as a future governor' : 'offer you the governor\'s post'}.</div>`;
+  return `<div class="trade-row office-offer"><div class="sub" style="margin:0;flex:1">${mine ? `The council of ${p.name} would gladly have you as governor, but you already govern ${mine.name}. You can step down there.`
+    : `<b>The council of ${p.name} asks you to be its governor.</b> You would set the taxes, run the treasury and decide what the port buys and builds, for a share of what it takes in.`}</div>
+    ${mine ? '' : '<button data-act="takeOffice">Accept the post</button>'}</div>`;
+}
 const prosperityBlock = `<div class="growth">
     <div class="growth-bar"><div class="growth-fill" data-k="devBar"></div>${STAGES.slice(1).map(s => `<i style="left:${s.at}%" title="${s.n}"></i>`).join('')}</div>
     <div class="sub" data-k="devInfo"></div>
@@ -180,7 +192,7 @@ export function renderPortPanel() {
         ${prosperityBlock}
         <div class="trade-row">
           <div class="sub" style="margin:0">${worksLine(p)}Click a building above to enter the <b>Market</b>, <b>Tavern</b>, or <b>Shipyard</b>.</div>
-          <button data-tab="invest">Invest in the port</button>
+          <div>${p.town.rule ? '<button data-tab="govern">Govern the port</button>' : ''}<button data-tab="invest">Invest in the port</button></div>
         </div>`;
     }
   } else if (state.portTab === 'invest') {
@@ -191,7 +203,10 @@ export function renderPortPanel() {
         <h4>${PATRON[k].label}</h4>
         <div class="sub">${PATRON[k].about}</div>
         <div class="quest-foot">${hasWork(p, k) ? `<b>Built</b><span data-k="w_${k}"></span>` : `<b>${PATRON[k].cost} gold</b><button data-act="fund" data-w="${k}" data-k="w_${k}">Build</button>`}</div>
-      </div>`).join('')}</div>`;
+      </div>`).join('')}</div>${officeOffer(p)}`;
+  } else if (state.portTab === 'govern' && p.town.rule) {
+    scene = harbourScene(p, false);
+    drawer = officeDrawer(p, plots(p).filter(k => !hasWork(p, k)));
   } else if (state.portTab === 'market') {
     scene = marketScene(p);
     if (state.marketSel === 'prov') {
@@ -300,6 +315,7 @@ export function renderPortPanel() {
 
   if (state.portTab === 'overview' && finished.length) drawer = `<div class="quest-done"><b>Quest complete</b> · ${finished.join(' · ')}</div>${drawer}`;
 
+  if (state.portTab === 'overview' && !p.pirate && !worksWanted(p) && !governed()) drawer = officeOffer(p) + drawer;
   if (state.portTab === 'overview' && income) drawer = `<div class="quest-done income">${income}</div>${drawer}`;
 
   const backBtn = state.portTab !== 'overview' ? `<button class="back-btn" data-tab="overview">← Harbour</button>` : '';
@@ -311,7 +327,7 @@ export function renderPortPanel() {
     <div class="p-head">
       <div class="p-title">
         <h2>${p.name}</h2>
-        <span class="tier" data-k="tier" style="${p.pirate ? 'background:rgba(180,40,30,0.35);border-color:#c94a3a;color:#ffd0c8' : ''}">${p.pirate ? 'Pirate Cove' : STAGES[p.town.stage].n}</span>
+        <span class="tier" data-k="tier" style="${p.pirate ? 'background:rgba(180,40,30,0.35);border-color:#c94a3a;color:#ffd0c8' : ''}">${p.pirate ? 'Pirate Cove' : tierName(p)}</span>
       </div>
       <div class="p-bar">
         <span>Gold: <b data-k="gold"></b></span>
@@ -350,6 +366,8 @@ export function openPanel(pi) {
   panel.style.display = 'flex';
   const earned = ports[pi].pirate ? 0 : collectPurse(ports[pi]);
   income = earned ? `Your trading house has earned you <b>${earned} gold</b> since you last called.` : '';
+  const pay = collectPay(ports[pi]);
+  if (pay) income += `${income ? '<br>' : ''}Your pay as governor comes to <b>${pay} gold</b>. The treasury holds ${Math.floor(ports[pi].town.rule.chest)}.`;
   finished = settleQuests(pi).map(q => `${describe(q).title}: ${q.reward} gold`);
   renderPortPanel();
   autosave();
@@ -358,7 +376,7 @@ export function openPanel(pi) {
 export function refreshPanel() {
   if (state.docked < 0) return;
   const p = ports[state.docked];
-  if (cells.tier && !p.pirate) cells.tier.textContent = STAGES[p.town.stage].n;
+  if (cells.tier && !p.pirate) cells.tier.textContent = tierName(p);
   if (cells.wants) cells.wants.textContent = p.wants.map(g => GOODS[g].n).join(', ');
   if (cells.devBar) { cells.devBar.style.width = `${p.town.dev}%`; cells.devInfo.textContent = growthReport(p); }
   if (cells.gold) cells.gold.textContent = state.gold;
@@ -410,7 +428,8 @@ export function refreshPanel() {
       if (!hasWork(p, k)) el.disabled = state.gold < PATRON[k].cost;
       else if (k === 'tradehouse') el.textContent = `${Math.floor(p.town.purse)} gold set aside for you`;
     }
-  } else if (state.portTab === 'tavern') {
+  } else if (state.portTab === 'govern') refreshOffice(p, cells);
+  else if (state.portTab === 'tavern') {
     if (shownMusician !== musicianKey()) return renderPortPanel(); // one moved on or turned up
     if (state.tavSel === 'quests') {
       if (shownQuests !== boardKey()) return renderPortPanel(); // a deadline passed
@@ -495,6 +514,7 @@ panel.addEventListener('click', e => {
   if (act === 'nextTune') { playTavern(state.docked, true); return renderPortPanel(); }
   const n = +b.dataset.n;
   if (act === 'save') { saveGame(); return; }
+  if (officeAction(p, act, b.dataset)) { autosave(); renderPortPanel(); return; }
   if (act === 'buy' || act === 'sell') {
     const moved = (act === 'buy' ? buyGoods : sellGoods)(p, +b.dataset.g, n);
     if (moved > 0) { audio.coin(act === 'sell'); renderPortPanel(); return; }

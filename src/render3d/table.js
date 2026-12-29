@@ -61,7 +61,7 @@ const MODEL = [['home', -13, -9, 66], ['home', 5, -10, 52], ['church', -4, -8, 4
 let towns = null, townKey = '';
 const at = (x, y) => [x * K - SIDE / 2, y * K - SIDE / 2];
 function layTowns() {
-  const key = ports.map(p => p.charted ? `${p.pirate ? 'x' : Math.round(p.town.dev / 3)}${p.visited ? 'v' : ''}${p.town.works ?? ''}${p.town.raid > 0.7 ? 'r' : ''}` : '').join();
+  const key = ports.map(p => p.charted ? `${p.pirate ? 'x' : Math.round(p.town.dev / 3)}${p.visited ? 'v' : ''}${p.town.works ?? ''}${p.town.seat ? 'g' : ''}${p.town.rule ? 'G' : ''}${p.town.raid > 0.7 ? 'r' : ''}` : '').join();
   if (key === townKey) return;
   townKey = key;
   if (towns) { scene.remove(towns); towns.geometry.dispose(); }
@@ -74,7 +74,8 @@ function layTowns() {
     b.face(Array.from({ length: 14 }, (_, i) => [x + Math.cos(i / 14 * TAU) * wide * 1.35, y + 0.1 + Math.sin(i / 14 * TAU) * wide * 0.72, z + 0.02]), [0, 0, 1], linear([214, 186, 136]));
     MODEL.forEach(([type, dx, dy, from], i) => { if (dev >= from) b.add(shape(type, i % 4, type === 'home' ? (dev - from > 40 ? 2 : 1) : p.size - 1, false, raid > 0.7 && i % 3 === 0 ? 'burnt' : ''), x + dx * 0.135, y + dy * 0.135, z, { a: type === 'fort' ? 0.4 : (i % 3 - 1) * 0.35, scale: type === 'fort' ? 0.052 : type === 'home' ? 0.115 : 0.095 }); });
     (p.town.works ?? []).forEach((type, i) => b.add(shape(type), x - 2.6 + i * 1.8, y + 2, z, { scale: 0.075 }));
-    if (p.visited) { b.box(x + 0.2, y - 1.6, z, 0.1, 0.1, 3.6, 0, [92, 60, 38]); b.box(x + 0.85, y - 1.6, z + 2.7, 1.3, 0.07, 0.85, 0, [196, 58, 42]); }
+    if (p.town.seat) b.add(shape('residence', p.town.rule ? 1 : 0), x + 3.1, y - 1.3, z, { scale: 0.1 });
+    if (p.visited) { b.box(x + 0.2, y - 1.6, z, 0.1, 0.1, 3.6, 0, [92, 60, 38]); b.box(x + 0.85, y - 1.6, z + 2.7, 1.3, 0.07, 0.85, 0, p.town.rule ? [232, 190, 98] : [196, 58, 42]); }
   }
   towns = new THREE.Mesh(b.geometry(), solid); towns.castShadow = towns.receiveShadow = true; scene.add(towns);
 }
@@ -175,8 +176,8 @@ function drawNames() {
     const base = heightAt(p.x, p.y), e = edge(p), [px, py] = place(p.x, e.south + 60), top = Math.min(place(p.x, e.top[0], e.top[1])[1], place(p.x, p.y - 200, base + (p.visited || p.pirate ? 3.8 : 1.6 + p.town.dev * 0.012))[1]);
     const left = place(0, p.y)[0] + 60, right = place(WORLD, p.y)[0] - 60, x = clamp(px, left, right); // names stay on the paper
     ctx.lineWidth = 3.4; ctx.strokeStyle = PAPER;
-    ctx.font = `italic bold ${p.pirate ? 13 : 13 + p.size}px Georgia`; write(p.name, x, top - 5, p.pirate ? '#8c1a12' : '#2d1c0d');
-    const side = x + ctx.measureText(p.name).width / 2 + 9; ctx.font = '11px Georgia';
+    ctx.font = `italic bold ${p.pirate ? 13 : 13 + p.size}px Georgia`; const name = p.town.rule ? `★ ${p.name}` : p.name; write(name, x, top - 5, p.pirate ? '#8c1a12' : p.town.rule ? '#7a4a08' : '#2d1c0d');
+    const side = x + ctx.measureText(name).width / 2 + 9; ctx.font = '11px Georgia';
     if (p.pirate) { write('Pirate Cove', x, py + 10, '#8c1a12'); continue; }
     write(p.produces.map(g => GOODS[g].n).join(', '), x, py + 10, '#2d5a27');
     if (p.visited) { // three to a line, so that neighbours do not run into each other

@@ -11,6 +11,7 @@ import { price } from '../economy.js';
 import { revealChart } from '../render/chart.js';
 import { damage } from './combat.js';
 import { launchBoats } from './fishing.js';
+import { patrols, orderFor } from './governor.js';
 import { speedFactor, fitHands } from './morale.js';
 import { stormAt } from './storms.js';
 
@@ -47,7 +48,7 @@ function mkShip(kind, initial = false) {
 export function resetShip(s, initial = false) {
   const k = KIND[s.kind];
   Object.assign(s, { hp: k.hp, maxHp: k.hp, cannons: k.cannons, speed: k.speed, crew: k.crew, maxCrew: k.crew, rl: 0, rr: 0, v: 0, dead: false, respawn: 0, bumpT: 0,
-    path: null, pi: 0, state: 'roam', timer: 0, target: null, enemy: null, enemyT: 0, scanT: Math.random() * 0.5, stuckT: 0, chaseT: 0, captain: null, lair: null });
+    path: null, pi: 0, state: 'roam', timer: 0, target: null, enemy: null, enemyT: 0, scanT: Math.random() * 0.5, stuckT: 0, chaseT: 0, captain: null, lair: null, ordered: false });
   s.cargo.fill(0); s.wake.length = 0; s.a = Math.random() * TAU;
   if (s.kind === 'player') {
     if (player) { fitOut(); s.hp = s.maxHp; s.crew = s.maxCrew; } // at the very start the ship is as KIND says
@@ -96,6 +97,9 @@ export function newRoam(s) {
   if (s.lair) { // a named captain keeps to the same waters, so they can be found
     tx = s.lair.x; ty = s.lair.y;
     for (let i = 0; i < 50; i++) { const x = s.lair.x + (Math.random() - 0.5) * 1800, y = s.lair.y + (Math.random() - 0.5) * 1800; if (pointFree(x, y)) { tx = x; ty = y; break; } }
+  } else if (s.kind === 'warden' && patrols(s)) { // two of them keep to the waters of a port whose governor pays for it
+    const p = patrols(s); tx = p.dx; ty = p.dy;
+    for (let i = 0; i < 50; i++) { const a = Math.random() * TAU, d = 400 + Math.random() * 1300, x = p.dx + Math.cos(a) * d, y = p.dy + Math.sin(a) * d; if (pointFree(x, y)) { tx = x; ty = y; break; } }
   } else if (s.kind === 'warden') {
     const p = ports[lawfulPorts[Math.floor(Math.random() * lawfulPorts.length)]]; tx = p.dx; ty = p.dy;
   } else if (s.kind === 'raider' && piratePorts.length && (s.hp < s.maxHp * 0.65 || Math.random() < 0.3)) {
@@ -173,7 +177,8 @@ function contract(p) {
   return found;
 }
 export function planTrip(s) {
-  const p = ports[s.port], job = contract(p);
+  const p = ports[s.port], order = orderFor(p), job = order ?? contract(p);
+  s.ordered = !!order;
   let best = -1, bestG = -1, bestD = -1;
   if (job) { best = 1; bestG = job.g; bestD = job.d; }
   else for (let k = 0; k < 6; k++) {

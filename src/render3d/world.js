@@ -16,7 +16,7 @@ import { R, fit, skyDome, cloudTexture } from './renderer.js';
 import { shapeGeometry } from './geometry.js';
 import { makeWater } from './water.js';
 import { tendDrift } from './drift.js';
-import { Island, groundAt, solid, along } from './land.js';
+import { Island, sites, groundAt, solid, along } from './land.js';
 import { Puffs, Ribbons, Swarm } from './effects.js';
 
 const scene = new THREE.Scene(), haze = new THREE.Color();
@@ -45,9 +45,11 @@ function tendLand(x, y, reach) {
   let fresh = 0;
   const near = islands.map(is => [Math.hypot(is.x - x, is.y - y) - is.r * 1.3, is]).sort((a, b) => a[0] - b[0]);
   for (const [gap, is] of near) {
-    const have = built.get(is);
+    let have = built.get(is);
+    const port = ports.find(p => p.island === is);
+    if (have && have.sites !== sites(port)) { scene.remove(have.group); have.dispose(); built.delete(is); have = null; }
     if (gap > reach + 1200) { if (have) { scene.remove(have.group); have.dispose(); built.delete(is); } continue; }
-    if (!have && (gap < 600 || !fresh) && gap < reach + 400) { const made = new Island(is, ports.find(p => p.island === is)); built.set(is, made); scene.add(made.group); fresh++; }
+    if (!have && (gap < 600 || !fresh) && gap < reach + 400) { const made = new Island(is, port); built.set(is, made); scene.add(made.group); fresh++; }
     const i = built.get(is);
     if (i) { i.group.visible = gap < reach; if (i.group.visible) i.town?.update(state.time); }
   }
@@ -183,7 +185,7 @@ function sea3d() {
     const a = Math.atan2(p.dy - p.y, p.dx - p.x), at = project(p.x - Math.cos(a) * 90, p.y - Math.sin(a) * 90, groundAt(p.x - Math.cos(a) * 90, p.y - Math.sin(a) * 90) + 48);
     if (!inView(at)) return;
     ctx.font = `italic bold ${Math.round(23 + p.town.dev * 0.07)}px Georgia`; ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(40,24,12,0.8)'; ctx.fillStyle = i === state.nearPort ? '#ffdc86' : p.pirate ? '#ff9e88' : '#fff4d8';
-    ctx.strokeText(p.name, at[0], at[1]); ctx.fillText(p.name, at[0], at[1]);
+    const name = p.town.rule ? `★ ${p.name}` : p.name; ctx.strokeText(name, at[0], at[1]); ctx.fillText(name, at[0], at[1]);
   });
   for (const s of ships) if (!s.dead && s.hp < s.maxHp) {
     const at = project(s.x, s.y, 34 + shipLen(s) * 0.4); if (!inView(at)) continue;

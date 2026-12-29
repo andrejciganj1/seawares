@@ -148,6 +148,13 @@ const BUILD = {
     cyl(l, 0, 0, 10.4, 10.4, 9.4, 10.8, STONE, 14); cyl(l, 0, 0, 9, 4.6, 10.8, 15, [96, 140, 124], 14); cyl(l, 0, 0, 4.6, 0, 15, 17, [96, 140, 124], 14);
     pole(l, 0, 0, 16, 24, 0.35); sheet(l, [[0, 0, 24], [6, 0.6, 23], [6, 0.6, 20.4], [0, 0, 20]], GOLD);
   },
+  residence(l, v) { // the governor's house: white walls, a porch on columns, and the gold flag while the player holds the post
+    box(l, 0, 0, 25, 14, 0, 1.6, STONE); box(l, 0, 1, 22, 11, 1.6, 12, [248, 240, 220], { wins: 2, door: true }); hip(l, 0, 1, 22, 11, 12, 5.4, ROOFS[1], 1.4);
+    for (const k of [-1, 1]) box(l, k * 6.6, 1, 1.8, 1.8, 13, 20, STONE, { top: DARK });
+    for (const x of [-5.4, -1.8, 1.8, 5.4]) pole(l, x, -6.2, 1.6, 9.6, 0.5, [250, 246, 234]);
+    box(l, 0, -5.4, 13, 3.4, 9.6, 10.8, [250, 246, 234]); gable(l, 0, -5.4, 12, 3.4, 10.8, 2.6, ROOFS[1], [250, 246, 234]);
+    if (v) { pole(l, 0, 1, 16, 31, 0.4); sheet(l, [[0, 1, 31], [9, 1.8, 29.6], [9, 1.8, 25.6], [0, 1, 25]], GOLD); }
+  },
   windmill(l) { cyl(l, 0, 0, 4, 2.6, 0, 12, WALLS[2], 9); cyl(l, 0, 0, 3.2, 0, 12, 16, ROOFS[0], 9); },
   shed(l) { box(l, 0, 0, 12, 8, 0, 4.6, TIMBER, { door: true, wins: 1 }); gable(l, 0, 0, 12, 8, 4.6, 3.8, ROOFS[3], TIMBER); },
   fisher(l, v, sail) { // built at ship size, then shrunk to a two-man boat
