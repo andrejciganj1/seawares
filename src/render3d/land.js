@@ -47,6 +47,13 @@ function landmark(b, lm) {
     const q = at(20, -3); b.box(...q, groundAt(...q) - 1, 6, 6, 17, a, [158, 92, 70]); b.box(...q, groundAt(...q) + 15, 7, 7, 2, a, [110, 66, 54]);
     for (let i = 0; i < 6; i++) { const o = at(-6 + (i % 3) * 6, 15 + (i > 2) * 5); b.box(...o, groundAt(...o), 3.6, 3.6, 4.4, a + i, [140, 88, 50]); }
   }
+  else if (lm.type === 'smithy') { // an open forge under a roof, its coals glowing, with charcoal, firewood and bars of iron outside
+    b.add(shape('shed'), x, y, z, { a, scale: 1.25 });
+    const q = at(-17, 0); b.box(...q, groundAt(...q) - 1, 8, 8, 9, a, [122, 112, 106]); b.box(...at(-17, -1.5), groundAt(...q) + 8, 4.6, 4.6, 12, a, [104, 92, 88]); b.box(...at(-17, 0), groundAt(...q) + 2, 4.6, 9, 3, a, [255, 142, 48]);
+    for (let i = 0; i < 4; i++) { const o = at(-9 + i * 3, 13); b.box(...o, groundAt(...o), 2.2, 9, 1.6, a, [92, 100, 116]); }
+    for (let i = 0; i < 3; i++) { const o = at(8 + (i % 2) * 5, 14 + (i > 1) * 5); b.box(...o, groundAt(...o) - 0.5, 5, 5, 3 - i * 0.5, a + i, [46, 42, 44]); }
+    for (let i = 0; i < 4; i++) { const o = at(25, i * 3 - 4.5); b.box(...o, groundAt(...o), 12, 2, 2, a, [140, 94, 54]); }
+  }
   else if (lm.type === 'pearls') { b.add(shape('fisher', 0, 0), x, y, 0, { a }); for (let i = 0; i < 3; i++) b.box(x + Math.cos(i * 2.1) * 18, y + Math.sin(i * 2.1) * 18, -1, 2.4, 2.4, 3, i, [246, 236, 210]); }
 }
 

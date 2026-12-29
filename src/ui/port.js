@@ -1,8 +1,8 @@
-import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, RUM, CASK, MAKERS, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
+import { GOODS, G, STAGES, FOOD_CAP, WATER_CAP, WATER_PRICE, RUM, CASK, MAKERS, TOOLS, UPG, UPG_MAT, HULLS, PATRON } from '../config.js';
 import { $, clamp } from '../util.js';
 import { state, upg, player } from '../state.js';
 import { ports, piratePorts } from '../world/ports.js';
-import { trend, missingLuxuries, fishSupply, hasWork, lacking } from '../world/growth.js';
+import { trend, missingLuxuries, tooling, fishSupply, hasWork, lacking } from '../world/growth.js';
 import { WORKS, LIGHTHOUSE_AT } from '../world/town.js';
 import { drawHarbour } from '../render/harbour.js';
 import { view3d } from '../render/view3d.js';
@@ -144,9 +144,10 @@ export function growthReport(p) {
   const way = ['The port is shrinking.', 'The port is holding steady.', 'The port is growing.'][trend(t) + 1];
   const short = missingLuxuries(p).map(g => GOODS[g].n.toLowerCase()), list = short.length > 1 ? `${short.slice(0, -1).join(', ')} and ${short.at(-1)}` : short[0];
   const wishes = short.length ? ` ${t.dev > 45 ? 'Its wealthy citizens are' : 'The people are'} short of ${list}, which holds the port back.` : '';
+  const kit = p.wants.includes(TOOLS) && trend(t) > 0 ? tooling(p) < 0.35 ? ' It would grow faster if its builders had more tools.' : tooling(p) > 0.8 ? ' Its builders have all the tools they need.' : '' : '';
   const fish = fishSupply(t) > 0.6 ? ' Good fishing keeps food cheap.' : '';
   const works = p.produces.filter(g => MAKERS[g]).map(g => { const i = lacking(p, g); return i === null ? ` The ${MAKERS[g]} is busy.` : ` The ${MAKERS[g]} is short of ${GOODS[i].n.toLowerCase()}.`; }).join('');
-  return `${way} ${trade} and ${raids}.${wishes}${works}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
+  return `${way} ${trade} and ${raids}.${wishes}${kit}${works}${fish}${next && trend(t) >= 0 ? ` Next to be built: ${next.label.toLowerCase()}.` : ''}`;
 }
 const ROOM_MS = 1000 / 31;
 let roomDrawn = -1e9;

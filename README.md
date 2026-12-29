@@ -26,9 +26,11 @@ Richer ports are harder to please. An outpost asks for grain, salt and timber; a
 
 Small fishing boats work the waters around every lawful port, and there are more of them as it grows. Their catch makes food cheaper and spares the grain stores. They run for harbour when raiders come near, and sinking one makes you notorious.
 
-## Making rum
+## Making rum and tools
 
 Some goods are made from others. Low, warm islands grow sugar cane and sell its molasses. Distilleries in other, busier ports turn molasses into rum, with some timber for the fire and the barrels, much as molasses and lumber once crossed the seas between the Caribbean and New England. A distillery short of either slows down, so its rum grows scarce and dear and its molasses fetches a good price. The harbour screen says what it is waiting for.
+
+Smithies forge tools from bars of iron, with timber for charcoal and handles. Every port from a village up wants axes, hoes, hammers and saws, and uses the most while it is growing. With plenty of tools a port grows more than twice as fast as with none, so bringing them, or iron and timber to a smithy, is a good way to help a port along.
 
 ## Quests
 

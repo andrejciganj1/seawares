@@ -14,14 +14,15 @@ export const GOODS = [
   { n: 'Grain', base: 10 }, { n: 'Timber', base: 14 }, { n: 'Salt', base: 18 },
   { n: 'Cloth', base: 30 }, { n: 'Iron', base: 38 }, { n: 'Tea', base: 45 },
   { n: 'Spice', base: 60 }, { n: 'Pearls', base: 120 },
-  { n: 'Molasses', base: 16 }, { n: 'Rum', base: 42 },
+  { n: 'Molasses', base: 16 }, { n: 'Rum', base: 42 }, { n: 'Tools', base: 85 },
 ];
 export const G = GOODS.length;
 export const FIRST_GOODS = 8; // the goods the world was first generated with; later ones are settled in world/industry.js
-export const TIMBER = 1, MOLASSES = 8, RUM = 9;
+export const TIMBER = 1, IRON = 4, MOLASSES = 8, RUM = 9, TOOLS = 10;
 // Goods made from others: what one unit takes. Rum is distilled from molasses, and wood heats the still and makes the barrels.
-export const RECIPES = { [RUM]: { [MOLASSES]: 1, [TIMBER]: 0.15 } };
-export const MAKERS = { [RUM]: 'distillery' };
+// Tools are forged from bars of iron, with charcoal for the fire and wood for the handles.
+export const RECIPES = { [RUM]: { [MOLASSES]: 1, [TIMBER]: 0.15 }, [TOOLS]: { [IRON]: 1, [TIMBER]: 0.25 } };
+export const MAKERS = { [RUM]: 'distillery', [TOOLS]: 'smithy' };
 export const CASK = 10; // drinks in one unit of rum
 export const PORT_NAMES = ['Saltmere', 'Coral Hollow', "Gull's Rest", 'Brinewick', 'Port Amberly', 'Tidewatch',
   'Marrow Bay', 'Kelp Landing', 'Stormhaven', 'Windlass', 'Pelican Quay', 'Lanternreach',
@@ -35,7 +36,7 @@ export const STAGES = [
 
 // What a port asks for as it develops: everyone needs food, towns need materials, rich ports want luxuries.
 // `stage` is the first stage (see STAGES) that asks for the good.
-export const NEEDS = [{ g: 0, stage: 0 }, { g: 2, stage: 0 }, { g: 1, stage: 0 }, { g: 3, stage: 1 }, { g: 9, stage: 1 }, { g: 4, stage: 2 },
+export const NEEDS = [{ g: 0, stage: 0 }, { g: 2, stage: 0 }, { g: 1, stage: 0 }, { g: 3, stage: 1 }, { g: 9, stage: 1 }, { g: 10, stage: 1 }, { g: 4, stage: 2 },
   { g: 5, stage: 2 }, { g: 6, stage: 3 }, { g: 7, stage: 3 }];
 export const LUXURIES = [3, 5, 6, 7]; // Cloth, Tea, Spice, Pearls
 
