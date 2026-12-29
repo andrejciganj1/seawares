@@ -1,10 +1,11 @@
 import { state, ships, storms, crates, balls, parts, upg, player } from './state.js';
 import { STAGES, HULLS, PATRON, FIRST_GOODS, G } from './config.js';
 import { ports } from './world/ports.js';
-import { applyTown } from './world/growth.js';
+import { settleOffice } from './world/industry.js';
 import { SEED, SAVE_VERSION, MANUAL_KEY, LAST_KEY, BOOT_KEY, autoKey, readSave } from './session.js';
 import { reveals, restoreReveals } from './render/chart.js';
 import { validQuest } from './sim/quests.js';
+import { validOffice } from './sim/governor.js';
 import { validCrew, CREW_START } from './sim/morale.js';
 import { toast } from './ui/toast.js';
 import { $ } from './util.js';
@@ -46,6 +47,7 @@ function isValid(d) {
       && (d.ship === undefined || Object.hasOwn(HULLS, d.ship))
       && d.ports.every(p => !p.town?.burnt || Array.isArray(p.town.burnt) && p.town.burnt.every(Number.isInteger) && Number.isFinite(p.town.noted))
       && d.ports.every(p => !p.town?.works || p.town.works.every(k => Object.hasOwn(PATRON, k)) && Number.isFinite(p.town.purse)) // nor did older towns have these
+      && validOffice(d.ports)
       && (!d.crew || validCrew(d.crew))
       && d.storms.length === storms.length && Array.isArray(d.crates) && Array.isArray(d.reveals)
       && [d.quests, ...d.ports.map(p => p.offers)].every(list => !list || list.every(validQuest)) // older saves have none
@@ -66,11 +68,11 @@ export function restore(d) {
   d.ports.forEach((p, i) => { p.stock = ports[i].natural.map((n, g) => p.stock[g] ?? n); });
   d.ships.forEach(s => { s.cargo = Array.from({ length: G }, (_, g) => s.cargo?.[g] ?? 0); });
   d.ports.forEach((p, i) => {
-    p.town = { ...ports[i].town, burnt: [], noted: p.town?.dev ?? ports[i].town.dev, ...p.town }; // older saves lack some or all of it
+    p.town = { ...ports[i].town, burnt: [], rule: null, seat: false, workshop: null, noted: p.town?.dev ?? ports[i].town.dev, ...p.town }; // older saves lack some or all of it
     Object.assign(ports[i], pick({ offers: null, offersAt: 0, ...p }, PORT_KEYS));
-    if (!ports[i].pirate) applyTown(ports[i]);
+    if (!ports[i].pirate) settleOffice(ports[i]);
   });
-  d.ships.forEach((s, i) => Object.assign(ships[i], { captain: null, lair: null }, s, { wake: [], target: ships[s.target] ?? null, enemy: ships[s.enemy] ?? null }));
+  d.ships.forEach((s, i) => Object.assign(ships[i], { captain: null, lair: null, ordered: false }, s, { wake: [], target: ships[s.target] ?? null, enemy: ships[s.enemy] ?? null }));
   d.storms.forEach((s, i) => Object.assign(storms[i], s));
   crates.splice(0, crates.length, ...d.crates);
   balls.length = parts.length = 0;

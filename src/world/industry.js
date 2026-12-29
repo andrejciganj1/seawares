@@ -8,24 +8,42 @@ import { applyTown } from './growth.js';
 
 const TYPE = { [MOLASSES]: 'plantation', [RUM]: 'distillery', [TOOLS]: 'smithy' };
 /** Clear, dry ground near a port, away from its streets. */
-function site(p, g, near) {
+function site(p, type, key, near) {
   const busy = [...p.plan.lots, ...p.plan.fields, ...p.plan.roads.flatMap(r => r.pts.map(([x, y]) => ({ x, y })))];
   let best = null, least = 1e9;
   for (let i = 0; i < 240; i++) {
-    const a = h2(i, g * 100 + 1) * Math.PI * 2, d = Math.sqrt(h2(i, g * 100 + 2)) * p.island.r, x = p.island.x + Math.cos(a) * d, y = p.island.y + Math.sin(a) * d;
+    const a = h2(i, key + 1) * Math.PI * 2, d = Math.sqrt(h2(i, key + 2)) * p.island.r, x = p.island.x + Math.cos(a) * d, y = p.island.y + Math.sin(a) * d;
     if ([[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([u, v]) => { const h = sampleHf(x + u, y + v); return h < 0.22 || h > 0.72; })) continue;
     if (busy.some(b => Math.hypot(b.x - x, b.y - y) < 48) || p.landmarks.some(l => Math.hypot(l.x - x, l.y - y) < 80)) continue;
     const far = Math.abs(Math.hypot(p.x - x, p.y - y) - near);
-    if (far < least) { least = far; best = { type: TYPE[g], x, y, h: sampleHf(x, y), ang: h2(i, 9) * Math.PI * 2 }; }
+    if (far < least) { least = far; best = { type, x, y, h: sampleHf(x, y), ang: h2(i, 9) * Math.PI * 2 }; }
   }
   return best;
 }
-function establish(p, g) {
-  p.produces = [...p.produces, g];
-  const lm = site(p, g, g === MOLASSES ? 220 : 110);
+function raise(p, lm) {
   if (!lm) return;
   p.landmarks.push(lm);
   p.island.details = p.island.details.filter(d => Math.hypot(d.x - lm.x, d.y - lm.y) > 42);
+}
+function establish(p, g) {
+  p.produces = [...p.produces, g];
+  raise(p, site(p, TYPE[g], g * 100, g === MOLASSES ? 220 : 110));
+}
+/** Bring an island in line with what its governor has built, which `p.town` records: a workshop and the governor's house. */
+export function settleOffice(p) {
+  const { workshop = null, seat } = p.town, had = p.workshop ?? null;
+  if (had !== workshop) {
+    if (had !== null) { p.produces = p.produces.filter(g => g !== had); p.landmarks = p.landmarks.filter(l => l.type !== TYPE[had]); }
+    if (workshop !== null) establish(p, workshop);
+    p.workshop = workshop;
+  }
+  const house = p.landmarks.some(l => l.type === 'residence');
+  if (seat && !house) {
+    const lm = site(p, 'residence', 5000, 150);
+    if (lm) lm.ang = Math.atan2(p.x - lm.x, lm.y - p.y); // it looks out over the harbour
+    raise(p, lm);
+  } else if (!seat && house) p.landmarks = p.landmarks.filter(l => l.type !== 'residence');
+  applyTown(p);
 }
 export function settleIndustry(ports) {
   const order = ports.map((p, i) => ({ p, luck: h2(i, 4111) })).filter(o => !o.p.pirate).sort((a, b) => a.luck - b.luck).map(o => o.p);

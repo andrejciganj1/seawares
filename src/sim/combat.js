@@ -7,6 +7,7 @@ import { recordRaid, recordRaiderSunk } from '../world/growth.js';
 import { smuggling } from '../economy.js';
 import { crewFactor } from './ships.js';
 import { gunFactor, loseSailors, cheer, tire, CHEER, TOIL } from './morale.js';
+import { betray } from './governor.js';
 import { shipSunk, loseCarried } from './quests.js';
 import { toast } from '../ui/toast.js';
 
@@ -90,6 +91,7 @@ function affectPorts(v, owner) {
 }
 function sink(v, owner) {
   affectPorts(v, owner);
+  const lostPost = owner === player && v.kind === 'trader' && betray(v);
   v.dead = true;
   audio.sink(v.x, v.y, v === player);
   for (let i = 0; i < 18; i++) parts.push({ x: v.x, y: v.y, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, life: 1.2, max: 1.2, r: 6, col: i % 2 ? '255,170,60' : '80,70,60' });
@@ -102,7 +104,7 @@ function sink(v, owner) {
   if (owner === player) {
     cheer(CHEER[v.kind]);
     if (v.kind === 'raider') { const b = 80 + Math.floor(Math.random() * 80); state.gold += b; state.notoriety = Math.max(0, state.notoriety - 15); toast(`Raider sunk! Bounty: ${b} gold`); }
-    else { state.notoriety = Math.min(100, state.notoriety + 30); toast(v.kind === 'trader' ? 'You sank a merchant. The wardens will hear of it.' : 'You sank a warden ship!'); }
+    else { state.notoriety = Math.min(100, state.notoriety + 30); toast(v.kind === 'trader' ? lostPost ? `You sank a merchant trading with ${lostPost.name}. You are no longer its governor.` : 'You sank a merchant. The wardens will hear of it.' : 'You sank a warden ship!'); }
   }
   shipSunk(v, owner);
 }

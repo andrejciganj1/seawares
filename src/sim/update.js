@@ -11,6 +11,7 @@ import { revealChart } from '../render/chart.js';
 import { updateTrader, updateFighter } from './ai.js';
 import { updateBoats, hitBoat } from './fishing.js';
 import { updateBatteries } from './battery.js';
+import { runOffice } from './governor.js';
 import { updateQuests } from './quests.js';
 import { damage } from './combat.js';
 import { updateMutiny } from './mutiny.js';
@@ -43,6 +44,7 @@ export function update(dt) {
   for (const p of ports) {
     runMarket(p, dt);
     const moved = growTown(p, dt);
+    runOffice(p, dt);
     if (moved && p.visited) toast(`${p.name} has ${moved > 0 ? 'grown into' : 'declined to'} ${STAGES[p.town.stage].n === 'Outpost' ? 'an' : 'a'} ${STAGES[p.town.stage].n}.${moved > 0 ? newWishes(p) : ''}`);
     const fed = clamp((p.stock[0] + p.stock[2]) / 120, 0.25, 1.4);
     p.crewAvail = Math.min(p.maxCrewPool, p.crewAvail + 0.03 * p.size * (hasWork(p, 'theatre') ? 2 : 1) * fed * dt);

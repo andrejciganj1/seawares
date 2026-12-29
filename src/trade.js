@@ -103,10 +103,12 @@ export function buyShip(p, k) {
   state.ammo = Math.min(state.ammo, ballCap());
   return true;
 }
-/** Pay for a building in a port. */
-export function fundWork(p, k) {
-  if (p.pirate || hasWork(p, k) || state.gold < PATRON[k].cost || !p.plan.lots.some(l => l.fund === k)) return false;
-  state.gold -= PATRON[k].cost;
+/** Pay for a building in a port, from the player's own purse or, as its governor, from the treasury. */
+export function fundWork(p, k, treasury = false) {
+  if (p.pirate || hasWork(p, k) || !p.plan.lots.some(l => l.fund === k)) return false;
+  const cost = PATRON[k].cost, rule = p.town.rule;
+  if (treasury ? !rule || rule.chest < cost : state.gold < cost) return false;
+  if (treasury) rule.chest -= cost; else state.gold -= cost;
   p.town.works.push(k);
   applyTown(p);
   return true;

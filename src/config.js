@@ -68,6 +68,18 @@ export const PATRON = {
   battery: { label: 'Harbour battery', cost: 2000, about: 'Its guns fire on raiders that come near, and raids on its merchants do half the harm.' },
   theatre: { label: 'Theatre', cost: 2800, about: 'Keeps the people content when luxuries run short, and draws twice as many sailors looking for work.' },
 };
+// What a governor can decide, see sim/governor.js. `rate` is gold a minute for each point of the port's prosperity,
+// `pull` what the tax does to how large the port can grow.
+export const TAXES = {
+  low: { label: 'Low', rate: 0.8, pull: 1.06 },
+  fair: { label: 'Fair', rate: 1.4, pull: 1 },
+  high: { label: 'High', rate: 2.2, pull: 0.88 },
+};
+export const OFFICE_WORKS = 2;    // buildings the player must have paid for before a port offers them the post
+export const SALARY = 0.15;       // share of the taxes that goes to the governor
+export const PATROL_COST = 12;    // gold a minute for two wardens to keep to the port's waters
+export const ORDER_FEE = 0.08;    // what the treasury adds for merchants who fill its order, as a share of the usual price
+export const WORKSHOP_COST = 2000;
 export const PURSE_CAP = 500; // most a trading house keeps aside for the player
 export const CONTRABAND = 8; // hold space taken by one lot of smuggled goods
 export const FOOD_CAP = 50, WATER_CAP = 50, FOOD_PRICE = 2, WATER_PRICE = 1, BALL_PRICE = 2;

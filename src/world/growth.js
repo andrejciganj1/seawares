@@ -1,6 +1,6 @@
 // How ports develop. Trade raises a port's prosperity, raids on its merchants lower it, and everything else
 // (economy, buildings, roads, chart symbol) is derived from `town.dev`, so there is one number to reason about.
-import { GOODS, STAGES, NEEDS, LUXURIES, PURSE_CAP, RECIPES, RUM, TOOLS } from '../config.js';
+import { GOODS, STAGES, NEEDS, LUXURIES, PURSE_CAP, RECIPES, RUM, TOOLS, TAXES } from '../config.js';
 import { clamp } from '../util.js';
 
 const TRADE_MEMORY = 300, RAID_MEMORY = 420; // seconds until activity is mostly forgotten
@@ -32,7 +32,7 @@ export const PLAYER_WEIGHT = 4; // the player is one ship among a hundred, so th
 /** Starting state for a port: trade already matches its size, so nothing lurches when the voyage begins. */
 export function foundTown(size, luck) {
   const dev = (size === 1 ? 10 : size === 2 ? 40 : 64) + luck * 13;
-  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev), comfort: 1, fish: boatsFor(dev) * 2.4, works: [], purse: 0, burnt: [], noted: dev });
+  return settleTrade({ dev, peak: dev, trade: 0, raid: 0, stage: stageFor(dev), comfort: 1, fish: boatsFor(dev) * 2.4, works: [], purse: 0, burnt: [], noted: dev, rule: null, seat: false, workshop: null });
 }
 /** Set trade to the level that would just keep the port at its present size. */
 export function settleTrade(t) {
@@ -51,7 +51,7 @@ export function stageFor(dev, current = -1) {
 export const appeal = t => (0.2 + t.dev / 45) / (1 + t.raid * 0.2);
 const busy = trade => trade ** TRADE_CURVE / (trade ** TRADE_CURVE + TRADE_HALF ** TRADE_CURVE);
 /** Where the port is heading if trade and raiding stay as they are. */
-export const outlook = t => 100 * busy(drawn(t)) / (1 + t.raid * RAID_BITE) * (1 - UNREST * refinement(t) * (1 - t.comfort));
+export const outlook = t => 100 * busy(drawn(t)) / (1 + t.raid * RAID_BITE) * (1 - UNREST * refinement(t) * (1 - t.comfort)) * (t.rule ? TAXES[t.rule.tax].pull : 1);
 /** How much the townspeople have come to expect luxuries, 0 to 1. */
 const refinement = t => clamp((t.dev - 30) / 45, 0, 1);
 /** Fishing boats a port can support. */
