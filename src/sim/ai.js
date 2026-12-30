@@ -9,13 +9,15 @@ import { recordDelivery } from '../world/growth.js';
 import { payOrder } from './governor.js';
 import { tryFire, hostile } from './combat.js';
 import { newRoam, stepShip, planTrip } from './ships.js';
+import { nearby } from './nearby.js';
 
 function steerWithAvoidance(s, wantAngle, sailMax) {
   let avoid = 0, urgent = 0, slow = 1;
   const vx = Math.cos(s.a) * s.v, vy = Math.sin(s.a) * s.v;
   const ls = shipLen(s);
-  for (const o of ships) {
-    if (o === s || o.dead) continue;
+  for (const j of nearby(s.no)) {
+    const o = ships[j];
+    if (o.dead) continue;
     const dx = o.x - s.x, dy = o.y - s.y;
     if (dx > 190 || dx < -190 || dy > 190 || dy < -190) continue;
     const d = Math.hypot(dx, dy);

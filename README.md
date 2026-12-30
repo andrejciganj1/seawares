@@ -15,6 +15,7 @@
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
 - Wind, currents and storms that affect how you sail, and rocks and piers that damage a ship that runs into them.
 - A crew that needs food and water, sails faster when morale is high, and likes a musician aboard.
+- A picture that suits itself to your computer: on a slower one it is drawn a little more simply. *Graphics* in the menu sets it by hand.
 - A small boat to start with, and bigger ships to earn. Treat the crew badly and they may take yours.
 
 ## How ports grow

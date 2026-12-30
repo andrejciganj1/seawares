@@ -30,11 +30,12 @@ const places = new Map();
 /** The islands and ports whose rocks and piers could lie in the square around (x, y), or null. */
 function placesNear(x, y) {
   const k = square(x, y);
-  if (!places.has(k)) {
+  let known = places.get(k);
+  if (known === undefined) {
     const is = islands.filter(o => Math.hypot(o.x - x, o.y - y) < o.r * 1.2 + 200), by = ports.filter(p => Math.hypot(p.x - x, p.y - y) < 450);
-    places.set(k, is.length || by.length ? { is, by } : null);
+    places.set(k, known = is.length || by.length ? { is, by } : null);
   }
-  return places.get(k);
+  return known;
 }
 
 const built = new WeakMap();
@@ -46,6 +47,8 @@ export function piers(p) {
   const list = [{ x: p.x, y: p.y, a, len, w: 8.5, rotten: false }];
   if (!p.pirate && dev > 30) list.push({ x: p.x + Math.cos(a) * (len - 3.5), y: p.y + Math.sin(a) * (len - 3.5), a, len: 7, w: 18 + dev * 0.18, head: true });
   for (const q of p.plan.piers) if (q.at <= Math.max(dev, peak)) list.push({ x: q.x, y: q.y, a: q.a, len: q.len, w: 7, rotten: q.at > dev });
+  for (const q of list) { q.c = Math.cos(q.a); q.s = Math.sin(q.a); }
+  list.far = Math.max(...list.map(q => Math.hypot(q.x - p.x, q.y - p.y) + q.len + q.w)); // none of them reaches further than this from the port
   built.set(p, { dev, peak, list });
   return list;
 }
@@ -55,13 +58,20 @@ function touching(x, y, r) {
   const near = placesNear(x, y);
   if (!near) return null;
   let deep = 0, what = null;
-  for (const is of near.is) for (const q of rocksNear(is, x, y) ?? []) {
-    const dx = q.x - x, dy = q.y - y, R = q.r + r;
-    if (dx * dx + dy * dy < R * R) { const d = R - Math.hypot(dx, dy); if (d > deep) { deep = d; what = 'rocks'; } }
+  for (const is of near.is) {
+    const rocks = rocksNear(is, x, y);
+    if (rocks) for (const q of rocks) {
+      const dx = q.x - x, dy = q.y - y, R = q.r + r;
+      if (dx * dx + dy * dy < R * R) { const d = R - Math.hypot(dx, dy); if (d > deep) { deep = d; what = 'rocks'; } }
+    }
   }
-  for (const p of near.by) for (const q of piers(p)) {
-    const c = Math.cos(q.a), s = Math.sin(q.a), u = (x - q.x) * c + (y - q.y) * s, v = Math.abs((y - q.y) * c - (x - q.x) * s), d = Math.min(q.len + r - u, q.w / 2 + r - v);
-    if (u > -r && d > deep) { deep = d; what = 'pier'; }
+  for (const p of near.by) {
+    const list = piers(p), far = list.far + r * 2;
+    if (Math.abs(x - p.x) > far || Math.abs(y - p.y) > far) continue;
+    for (const q of list) {
+      const { c, s } = q, u = (x - q.x) * c + (y - q.y) * s, v = Math.abs((y - q.y) * c - (x - q.x) * s), d = Math.min(q.len + r - u, q.w / 2 + r - v);
+      if (u > -r && d > deep) { deep = d; what = 'pier'; }
+    }
   }
   return what && { deep, what };
 }

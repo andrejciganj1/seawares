@@ -256,8 +256,8 @@ export function drawRoom(canvas, name, p) {
   if (r.key !== key || r.port !== p) { if (r.body) { r.scene.remove(r.body); r.body.traverse(m => m.geometry?.dispose()); } r.body = plan.build(r, p); r.scene.add(r.body); r.key = key; r.port = p; }
   const w = canvas.width, h = canvas.height;
   r.puffs.begin(); plan.tick(r, t, p); r.puffs.end();
-  r.puffs.material.uniforms.lens.value = h / 2 / Math.tan(r.cam.fov * Math.PI / 360);
+  r.puffs.material.uniforms.lens.value = fit(w, h) * h / 2 / Math.tan(r.cam.fov * Math.PI / 360);
   if (r.cam.aspect !== w / h) { r.cam.aspect = w / h; r.cam.updateProjectionMatrix(); }
-  fit(w, h); R.render(r.scene, r.cam);
+  R.render(r.scene, r.cam);
   canvas.getContext('2d').drawImage(R.domElement, 0, 0, w, h);
 }

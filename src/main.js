@@ -13,6 +13,7 @@ import { restore, initSaves } from './save.js';
 import { savedGame } from './session.js';
 import { updateDeckMusic } from './music/index.js';
 import { loadView } from './render/view3d.js';
+import { noteFrame, loadGraphics, nextGraphics, graphicsMode, MODES } from './render/quality.js';
 
 const fpsEl = $('fps');
 const STEP = 1 / 60;        // simulation step in seconds, whatever the display's refresh rate
@@ -29,6 +30,7 @@ function frame(now) {
     fpsEl.className = fps < 30 ? 'hud low' : fps < 50 ? 'hud med' : 'hud';
     fpsFrames = 0; fpsAcc = 0;
   }
+  noteFrame(rawDt, state.docked >= 0 ? state.portTab : state.showMap ? 'chart' : state.spyglass ? 'spyglass' : 'sea');
   pending += Math.min(MAX_CATCH_UP, rawDt);
   for (; pending >= STEP; pending -= STEP) {
     if (state.paused) continue;
@@ -40,6 +42,9 @@ function frame(now) {
   if (state.docked < 0) { drawBetweenSteps(state.paused ? 1 : pending / STEP, STEP, render); updateHud(); } else animatePort(); // the port panel is opaque and covers everything
   requestAnimationFrame(frame);
 }
+const graphicsBtn = $('graphics'), nameGraphics = () => { graphicsBtn.textContent = `Graphics: ${MODES[graphicsMode()]}`; };
+graphicsBtn.addEventListener('click', () => { nextGraphics(); nameGraphics(); graphicsBtn.blur(); });
+loadGraphics(); nameGraphics();
 if (await loadView()) {
   newWorld();
   if (savedGame && restore(savedGame)) {
