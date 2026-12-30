@@ -10,6 +10,7 @@ import { ports } from '../world/ports.js';
 import { afloat, netAt } from '../sim/fishing.js';
 import { ctx, W, H, zoom, canvas } from '../render/canvas.js';
 import { HAZE, mix } from '../render/style.js';
+import { picture } from '../render/quality.js';
 import { drawQuestsAtSea } from '../render/questMarks.js';
 import { drawWeather, drawWind } from '../render/overlay.js';
 import { R, fit, skyDome, cloudTexture } from './renderer.js';
@@ -47,7 +48,7 @@ const onIsland = new Map(), portOn = is => { if (!onIsland.size) for (const p of
 /** How large one world px at a place looks to the viewer, in screen px. */
 const magnified = (x, y, z = 0) => sight / Math.max(1, Math.hypot(cam.position.x - x, cam.position.y - z, cam.position.z - y));
 /** How much detail shows at a size, with some slack so that it does not flicker between two. */
-const grade = (size, was, some, full) => size > full * (was > 1 ? 0.88 : 1) ? 2 : size > some * (was > 0 ? 0.88 : 1) ? 1 : 0;
+const grade = (size, was, some, full) => Math.min(picture().detail, size > full * (was > 1 ? 0.88 : 1) ? 2 : size > some * (was > 0 ? 0.88 : 1) ? 1 : 0);
 function tendTowns(all) {
   for (const i of built.values()) if (i.group.visible && i.town) i.town.update(state.time, grade(magnified(i.town.p.x, i.town.p.y), i.town.detail, 1, 2.3), all);
 }
@@ -140,7 +141,7 @@ function drawStorms(x, y, above) {
 const cam = new THREE.PerspectiveCamera(), MOVERS = [puffs, ribbons, people, specks, fleet, shot, chests, gulls], aim = new THREE.Vector3();
 function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, lens, px, night = 0, thorough = false }) {
   const cw = Math.round(w * px), ch = Math.round(h * px);
-  fit(cw, ch);
+  const share = fit(cw, ch);
   sight = lens; frustum.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   for (const k of MOVERS) k.begin();
   tendLand(x, y, reach, thorough); drawFleet(list, x, y, reach); drawLife(x, y, reach); drawStorms(x, y, !level);
@@ -154,18 +155,22 @@ function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, 
   dome.visible = level; dome.material.uniforms.time.value = state.time; dome.material.uniforms.gloom.value = night;
   R.setClearColor(scene.fog.color);
   sun.color.setRGB(1, 0.89 + night * 0.08, 0.71 + night * 0.24, THREE.SRGBColorSpace); sun.intensity = 3 - night * 1.5; sky.intensity = (level ? 2.5 : 1.9) - night * 0.4;
-  // Shadows are drawn afresh every other frame, which nobody can tell, unless the view has jumped
-  const jumped = Math.hypot(focus[0] - shade.x, focus[1] - shade.y) > 12 || shade.span !== span || shade.light !== light[0];
-  if (jumped || (shade.turn = !shade.turn)) { castShadows(focus, span, light); Object.assign(shade, { x: focus[0], y: focus[1], span, light: light[0] }); }
-  puffs.material.uniforms.lens.value = lens * px;
+  // Shadows are drawn afresh every other frame, which nobody can tell, unless the view has jumped. Weaker machines keep them longer
+  const jumped = Math.hypot(focus[0] - shade.x, focus[1] - shade.y) > 12 || shade.span !== span || shade.light !== light[0] || shade.size !== picture().shadow;
+  if (jumped || ++shade.age >= picture().every) { castShadows(focus, span, light); Object.assign(shade, { x: focus[0], y: focus[1], span, light: light[0], size: picture().shadow, age: 0 }); }
+  puffs.material.uniforms.lens.value = lens * px * share;
   R.render(scene, cam);
 }
-const shade = { x: 1e9, y: 0, span: 0, light: 0, turn: false };
+const shade = { x: 1e9, y: 0, span: 0, light: 0, size: 2048, age: 0 };
 sun.shadow.autoUpdate = false;
 function castShadows(focus, span, light) {
+  const size = picture().shadow;
+  sun.castShadow = size > 0;
+  if (!size) return;
+  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   sun.shadow.needsUpdate = true;
   // Move the shadows in whole texels, or their edges crawl as the ship sails
-  const texel = span * 2 / 2048, fx = Math.round(focus[0] / texel) * texel, fy = Math.round(focus[1] / texel) * texel, s = sun.shadow.camera;
+  const texel = span * 2 / size, fx = Math.round(focus[0] / texel) * texel, fy = Math.round(focus[1] / texel) * texel, s = sun.shadow.camera;
   sun.target.position.set(fx, 0, fy); sun.position.set(fx + light[0] * 900, light[2] * 900, fy + light[1] * 900);
   if (s.right !== span) { s.left = s.bottom = -span; s.right = s.top = span; s.near = 50; s.far = 1900; s.updateProjectionMatrix(); }
 }

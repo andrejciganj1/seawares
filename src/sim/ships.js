@@ -15,6 +15,7 @@ import { launchBoats } from './fishing.js';
 import { patrols, orderFor } from './governor.js';
 import { speedFactor, fitHands } from './morale.js';
 import { stormAt } from './storms.js';
+import { shipsMoved } from './nearby.js';
 import { toast } from '../ui/toast.js';
 
 const HARD = { rocks: 0.24, pier: 0.16 }; // damage for each unit of speed; a beach does 0.16
@@ -44,12 +45,13 @@ function findClearBerth(cx, cy, self, minSep = 56) {
   return { x: cx, y: cy };
 }
 function mkShip(kind, initial = false) {
-  const s = { kind, port: -1, dest: -1, x: 0, y: 0, a: 0, v: 0, sailNow: 0, cargo: new Array(G).fill(0), wake: [], wakeT: 0, off: { x: (Math.random() - 0.5) * 120, y: (Math.random() - 0.5) * 120 } };
+  const s = { no: ships.length, kind, port: -1, dest: -1, x: 0, y: 0, a: 0, v: 0, sailNow: 0, cargo: new Array(G).fill(0), wake: [], wakeT: 0, off: { x: (Math.random() - 0.5) * 120, y: (Math.random() - 0.5) * 120 } };
   resetShip(s, initial);
   ships.push(s);
   return s;
 }
 export function resetShip(s, initial = false) {
+  shipsMoved();
   const k = KIND[s.kind];
   Object.assign(s, { hp: k.hp, maxHp: k.hp, cannons: k.cannons, speed: k.speed, crew: k.crew, maxCrew: k.crew, rl: 0, rr: 0, v: 0, dead: false, respawn: 0, bumpT: 0, backT: 0, strayT: 0, mark: null,
     path: null, pi: 0, state: 'roam', timer: 0, target: null, enemy: null, enemyT: 0, scanT: Math.random() * 0.5, stuckT: 0, chaseT: 0, captain: null, lair: null, ordered: false });

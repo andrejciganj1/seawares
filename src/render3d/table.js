@@ -36,6 +36,7 @@ const picture = paint => { const c = document.createElement('canvas'); c.width =
 // --- The chart itself ---
 let texture = null;
 const paper = new THREE.Mesh(new THREE.PlaneGeometry(SIDE, SIDE, GRID, GRID).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial());
+const EVERY_CELL = paper.geometry.index, TILE = 10; // TILE divides GRID
 paper.castShadow = paper.receiveShadow = true; scene.add(paper);
 { const edge = new THREE.Mesh(new THREE.BoxGeometry(SIDE + 0.5, 0.5, SIDE + 0.5), new THREE.MeshLambertMaterial({ color: 0xcdb487 })); edge.position.y = -0.32; edge.castShadow = true; scene.add(edge); }
 const rise = h => h > 0.18 ? 0.12 + (h - 0.18) * RELIEF : 0;
@@ -51,7 +52,14 @@ function layPaper() {
     const u = k / GRID, v = j / GRID, known = seen[(Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size))) * 4 + 3] / 255;
     pos.setY(i, known > 0.02 ? heightAt(u * WORLD, v * WORLD) * known : 0);
   }
-  pos.needsUpdate = true; paper.geometry.computeVertexNormals();
+  pos.needsUpdate = true; paper.geometry.setIndex(EVERY_CELL); paper.geometry.computeVertexNormals(); paper.geometry.setIndex(flatten(pos));
+}
+/** The triangles of the relief, with every tile of the paper that is quite flat, which most are, laid as just two of them. */
+function flatten(pos) {
+  const index = [], row = GRID + 1, flat = (x, z) => { for (let j = z; j <= z + TILE; j++) for (let k = x; k <= x + TILE; k++) if (pos.getY(j * row + k)) return false; return true; };
+  const quad = (x, z, n) => { const a = z * row + x, b = a + n * row; index.push(a, b, a + n, b, b + n, a + n); };
+  for (let z = 0; z < GRID; z += TILE) for (let x = 0; x < GRID; x += TILE) if (flat(x, z)) quad(x, z, TILE); else for (let j = 0; j < TILE; j++) for (let k = 0; k < TILE; k++) quad(x + k, z + j, 1);
+  return index;
 }
 
 // --- What stands on it ---

@@ -29,7 +29,7 @@ export function serialize() {
     v: SAVE_VERSION, seed: SEED,
     state: pick(state, STATE_KEYS), upg,
     ports: ports.map(p => pick(p, PORT_KEYS)),
-    ships: ships.map(s => ({ ...s, wake: undefined, target: ref(s.target), enemy: ref(s.enemy) })),
+    ships: ships.map(s => ({ ...s, no: undefined, wake: undefined, target: ref(s.target), enemy: ref(s.enemy) })),
     storms, crates, reveals, quests: state.quests, ship: state.ship,
     crew: pick(state, Object.keys(CREW_START)),
   }, round));

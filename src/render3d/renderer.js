@@ -1,11 +1,12 @@
 // The one renderer every 3D picture shares, and the sky and clouds they have in common.
 import * as THREE from '../../vendor/three/three.module.js';
+import { picture } from '../render/quality.js';
 
 export const R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 let bw = 0, bh = 0;
-/** Make the drawing buffer this many pixels in size. */
-export function fit(w, h) { if (w !== bw || h !== bh) { R.setPixelRatio(1); R.setSize(w, h, false); bw = w; bh = h; } }
+/** Make the drawing buffer fit a picture of this many pixels, or fewer on a machine that needs it. Returns the share of them that is drawn. */
+export function fit(w, h) { const { scale } = picture(); w = Math.round(w * scale); h = Math.round(h * scale); if (w !== bw || h !== bh) { R.setPixelRatio(1); R.setSize(w, h, false); bw = w; bh = h; } return scale; }
 
 export const cloudTexture = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 63); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.55, 'rgba(255,255,255,.6)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
 // The sky, seen only by the level cameras: a warm horizon, blue above, and slow watercolour clouds

@@ -121,7 +121,7 @@ export function growTown(p, dt) {
 
 const AMPLE = 30; // a workshop never has to wait with the ingredients for this many units at hand
 /** How well a port is supplied with what it takes to make `g`, 0 to 1. */
-export const supply = (p, g) => Math.min(1, ...Object.entries(RECIPES[g] ?? {}).map(([i, need]) => p.stock[i] / (AMPLE * need)));
+export function supply(p, g) { let k = 1; const needs = RECIPES[g]; if (needs) for (const i in needs) k = Math.min(k, p.stock[i] / (AMPLE * needs[i])); return k; }
 /** The ingredient a port's workshop is waiting for most, or null while it has enough to work well. */
 export const lacking = (p, g) => supply(p, g) > 0.6 ? null : +Object.keys(RECIPES[g]).sort((a, b) => p.stock[a] / RECIPES[g][a] - p.stock[b] / RECIPES[g][b])[0];
 /** What the port makes and uses in `dt` seconds. */

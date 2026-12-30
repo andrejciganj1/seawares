@@ -18,6 +18,7 @@ import { updateMutiny } from './mutiny.js';
 import { updateMorale, loseSailors, newCrew, drink, quench } from './morale.js';
 import { resetShip, stepShip } from './ships.js';
 import { updateStorms } from './storms.js';
+import { nearby, tendNearby } from './nearby.js';
 import { refreshPanel } from '../ui/port.js';
 import { toast } from '../ui/toast.js';
 
@@ -118,6 +119,7 @@ export function update(dt) {
   if (!player.dead) for (let i = 0; i < NP; i++) if (Math.hypot(ports[i].dx - player.x, ports[i].dy - player.y) < 170) state.nearPort = i;
 
   // AI ships
+  tendNearby();
   for (const s of ships) {
     if (s === player) continue;
     if (s.dead) { s.respawn -= dt; if (s.respawn <= 0) resetShip(s); continue; }
@@ -133,7 +135,8 @@ export function update(dt) {
     const a = ships[i];
     if (a.dead || a.state === 'docked' || (a === player && state.docked >= 0)) continue;
     const la = shipLen(a);
-    for (let j = i + 1; j < ships.length; j++) {
+    for (const j of nearby(i)) {
+      if (j < i) continue; // that pair has had its turn
       const b = ships[j];
       if (b.dead || b.state === 'docked' || (b === player && state.docked >= 0)) continue;
       const lb = shipLen(b), minD = (la + lb) * 0.62;
