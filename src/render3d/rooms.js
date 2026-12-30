@@ -42,12 +42,12 @@ function outdoors(eye, look, fov) {
     dome.material.uniforms.gloom.value = cove ? 0.75 : state.stormDark * 0.8; sun.intensity = (cove ? 1.5 : 3) * (1 - state.stormDark * 0.5); sky.intensity = cove ? 1.35 : 2.1;
     gulls.forEach((g, i) => { const a = t * (0.16 + i * 0.02) + i * 2; g.position.set(Math.cos(a) * (18 + i * 7), 17 + i * 2.2, -46 + Math.sin(a) * 20); g.rotation.y = -a; g.scale.y = 0.4 + Math.sin(t * 7 + i * 2) * 1.6; });
   };
-  return { scene, cam, puffs, tick };
+  return { scene, cam, puffs, tick, light: sun, rest: 0.5 };
 }
 /** The far side of the bay, and ships lying at anchor in it. */
 function bay(k, cove, seed) {
   for (const [x, z, r, h] of [[-190, -330, 120, 26], [-60, -420, 90, 17], [150, -350, 130, 30], [260, -300, 80, 22]]) k.ball(x, -4, z, r, h, 50, cove ? [84, 92, 82] : [126, 156, 92]);
-  if (!cove) for (let i = 0; i < 16; i++) { const x = (i < 8 ? -150 : 90) + (i % 8) * 13; k.model(['home', i % 4, i % 3], x, i < 8 ? 5 + (i * 7) % 9 : 7 + (i * 5) % 10, -292 + (i * 5) % 9, h2(i, seed), 0.9); }
+  if (!cove) for (let i = 0; i < 16; i++) { const x = (i < 8 ? -150 : 90) + (i % 8) * 13; k.model(['home', i % 4, i % 3, false, '', 1], x, i < 8 ? 5 + (i * 7) % 9 : 7 + (i * 5) % 10, -292 + (i * 5) % 9, h2(i, seed), 0.9); }
 }
 const ship = (type, x, z, a, scale, sails = 0) => { const m = new THREE.Mesh(shapeGeometry(type, 0, sails), solid); m.position.set(x, -3.2, z); m.rotation.y = a; m.scale.setScalar(scale); m.castShadow = true; return m; };
 
@@ -138,7 +138,7 @@ const tavern = {
     k.ball(0.15, 1.95, 0.62, 0.5, 0.52, 0.2, [206, 142, 76]); k.tube(0.15, 1.95, 0.83, 0.15, 0.02, [60, 38, 26], { rx: Math.PI / 2 }); k.beam([0.5, 2.15, 0.65], [1.75, 2.75, 0.55], 0.13, OAK);
     const bard = mesh(k); bard.position.set(6.6, 0, -0.4); bard.rotation.y = -0.45; scene.add(bard);
     const notes = Array.from({ length: 3 }, () => { const n = new Kit(200); n.ball(0, 0, 0, 0.14, 0.11, 0.08, [255, 222, 130]); n.box(0.12, 0, 0, 0.04, 0.55, 0.04, [255, 222, 130]); n.box(0.22, 0.45, 0, 0.22, 0.08, 0.04, [255, 222, 130], 0, -0.5); const m = mesh(n, glowing, false); scene.add(m); return m; });
-    return { scene, cam, puffs, hearth, lamp, bar, extras, bard, notes };
+    return { scene, cam, puffs, light: lamp, rest: 0.09, hearth, lamp, bar, extras, bard, notes };
   },
   build(r, p) {
     const k = new Kit(80000), g = new Kit(2000), cove = p.pirate, plaster = cove ? [112, 92, 76] : [214, 186, 142];
@@ -250,6 +250,8 @@ export function drawRoom(canvas, name, p) {
   const plan = ROOMS[name], t = performance.now() / 1000, key = plan.key(p);
   let r = made.get(name);
   if (!r) { r = plan.make(); r.tickSky = r.tick; made.set(name, r); }
+  // Little moves in a room, so its shadows are only drawn again every `rest` seconds, or when something in it changes
+  r.light.shadow.autoUpdate = false; if (t > (r.shaded ?? 0) || r.key !== key || r.port !== p) { r.light.shadow.needsUpdate = true; r.shaded = t + r.rest; }
   if (r.key !== key || r.port !== p) { if (r.body) { r.scene.remove(r.body); r.body.traverse(m => m.geometry?.dispose()); } r.body = plan.build(r, p); r.scene.add(r.body); r.key = key; r.port = p; }
   const w = canvas.width, h = canvas.height;
   r.puffs.begin(); plan.tick(r, t, p); r.puffs.end();

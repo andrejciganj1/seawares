@@ -69,12 +69,12 @@ function layTowns() {
   for (const p of ports) {
     if (!p.charted) continue;
     const [x, y] = at(p.x, p.y), z = heightAt(p.x, p.y) + 0.05, { dev, raid } = p.town;
-    if (p.pirate) { for (const [dx, a] of [[-0.8, 0.4], [0.9, -0.5]]) b.add(shape('shed', 0, 0, true), x + dx, y, z, { a, scale: 0.1 }); b.box(x, y - 0.8, z, 0.12, 0.12, 3, 0, [40, 30, 28]); b.box(x + 0.65, y - 0.8, z + 2, 1.3, 0.08, 0.9, 0, [40, 32, 32]); continue; }
+    if (p.pirate) { for (const [dx, a] of [[-0.8, 0.4], [0.9, -0.5]]) b.add(shape('shed', 0, 0, true, '', 0), x + dx, y, z, { a, scale: 0.1 }); b.box(x, y - 0.8, z, 0.12, 0.12, 3, 0, [40, 30, 28]); b.box(x + 0.65, y - 0.8, z + 2, 1.3, 0.08, 0.9, 0, [40, 32, 32]); continue; }
     const wide = 1 + dev * 0.018; // the ground the town stands on
     b.face(Array.from({ length: 14 }, (_, i) => [x + Math.cos(i / 14 * TAU) * wide * 1.35, y + 0.1 + Math.sin(i / 14 * TAU) * wide * 0.72, z + 0.02]), [0, 0, 1], linear([214, 186, 136]));
-    MODEL.forEach(([type, dx, dy, from], i) => { if (dev >= from) b.add(shape(type, i % 4, type === 'home' ? (dev - from > 40 ? 2 : 1) : p.size - 1, false, raid > 0.7 && i % 3 === 0 ? 'burnt' : ''), x + dx * 0.135, y + dy * 0.135, z, { a: type === 'fort' ? 0.4 : (i % 3 - 1) * 0.35, scale: type === 'fort' ? 0.052 : type === 'home' ? 0.115 : 0.095 }); });
-    (p.town.works ?? []).forEach((type, i) => b.add(shape(type), x - 2.6 + i * 1.8, y + 2, z, { scale: 0.075 }));
-    if (p.town.seat) b.add(shape('residence', p.town.rule ? 1 : 0), x + 3.1, y - 1.3, z, { scale: 0.1 });
+    MODEL.forEach(([type, dx, dy, from], i) => { if (dev >= from) b.add(shape(type, i % 4, type === 'home' ? (dev - from > 40 ? 2 : 1) : p.size - 1, false, raid > 0.7 && i % 3 === 0 ? 'burnt' : '', 0), x + dx * 0.135, y + dy * 0.135, z, { a: type === 'fort' ? 0.4 : (i % 3 - 1) * 0.35, scale: type === 'fort' ? 0.052 : type === 'home' ? 0.115 : 0.095 }); });
+    (p.town.works ?? []).forEach((type, i) => b.add(shape(type, 0, 0, false, '', 0), x - 2.6 + i * 1.8, y + 2, z, { scale: 0.075 }));
+    if (p.town.seat) b.add(shape('residence', p.town.rule ? 1 : 0, 0, false, '', 0), x + 3.1, y - 1.3, z, { scale: 0.1 });
     if (p.visited) { b.box(x + 0.2, y - 1.6, z, 0.1, 0.1, 3.6, 0, [92, 60, 38]); b.box(x + 0.85, y - 1.6, z + 2.7, 1.3, 0.07, 0.85, 0, p.town.rule ? [232, 190, 98] : [196, 58, 42]); }
   }
   towns = new THREE.Mesh(b.geometry(), solid); towns.castShadow = towns.receiveShadow = true; scene.add(towns);
