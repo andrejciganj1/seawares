@@ -1,10 +1,10 @@
 // The sea chart, laid out on the captain's table. Explored islands stand up from the paper in relief, every known port is a
-// little model that grows with the real one, storms are clouds drifting over it, and the player's ship is a carved token.
+// little model that grows with the real one, and the player's ship is a carved token.
 import * as THREE from '../../vendor/three/three.module.js';
 import { WORLD, TAU, GOODS } from '../config.js';
 import { h2 } from '../random.js';
 import { clamp } from '../util.js';
-import { state, player, storms, ships } from '../state.js';
+import { state, player, ships } from '../state.js';
 import { sampleHf } from '../world/terrain.js';
 import { ports, route } from '../world/ports.js';
 import { trend } from '../world/growth.js';
@@ -12,7 +12,7 @@ import { ctx, W, H } from '../render/canvas.js';
 import { freshChart } from '../render/chart.js';
 import { drawQuestsOnChart, drawSeal } from '../render/questMarks.js';
 import { spyRanges } from '../render/spyglass.js';
-import { R, fit, cloudTexture } from './renderer.js';
+import { R, fit } from './renderer.js';
 import { solid } from './land.js';
 import { shape, shapeGeometry, Batch, linear } from './geometry.js';
 import { Kit, OAK, BRASS, IRON, PALE } from './kit.js';
@@ -69,18 +69,17 @@ function layTowns() {
   for (const p of ports) {
     if (!p.charted) continue;
     const [x, y] = at(p.x, p.y), z = heightAt(p.x, p.y) + 0.05, { dev, raid } = p.town;
-    if (p.pirate) { for (const [dx, a] of [[-0.8, 0.4], [0.9, -0.5]]) b.add(shape('shed', 0, 0, true), x + dx, y, z, { a, scale: 0.1 }); b.box(x, y - 0.8, z, 0.12, 0.12, 3, 0, [40, 30, 28]); b.box(x + 0.65, y - 0.8, z + 2, 1.3, 0.08, 0.9, 0, [40, 32, 32]); continue; }
+    if (p.pirate) { for (const [dx, a] of [[-0.8, 0.4], [0.9, -0.5]]) b.add(shape('shed', 0, 0, true, '', 0), x + dx, y, z, { a, scale: 0.1 }); b.box(x, y - 0.8, z, 0.12, 0.12, 3, 0, [40, 30, 28]); b.box(x + 0.65, y - 0.8, z + 2, 1.3, 0.08, 0.9, 0, [40, 32, 32]); continue; }
     const wide = 1 + dev * 0.018; // the ground the town stands on
     b.face(Array.from({ length: 14 }, (_, i) => [x + Math.cos(i / 14 * TAU) * wide * 1.35, y + 0.1 + Math.sin(i / 14 * TAU) * wide * 0.72, z + 0.02]), [0, 0, 1], linear([214, 186, 136]));
-    MODEL.forEach(([type, dx, dy, from], i) => { if (dev >= from) b.add(shape(type, i % 4, type === 'home' ? (dev - from > 40 ? 2 : 1) : p.size - 1, false, raid > 0.7 && i % 3 === 0 ? 'burnt' : ''), x + dx * 0.135, y + dy * 0.135, z, { a: type === 'fort' ? 0.4 : (i % 3 - 1) * 0.35, scale: type === 'fort' ? 0.052 : type === 'home' ? 0.115 : 0.095 }); });
-    (p.town.works ?? []).forEach((type, i) => b.add(shape(type), x - 2.6 + i * 1.8, y + 2, z, { scale: 0.075 }));
-    if (p.town.seat) b.add(shape('residence', p.town.rule ? 1 : 0), x + 3.1, y - 1.3, z, { scale: 0.1 });
+    MODEL.forEach(([type, dx, dy, from], i) => { if (dev >= from) b.add(shape(type, i % 4, type === 'home' ? (dev - from > 40 ? 2 : 1) : p.size - 1, false, raid > 0.7 && i % 3 === 0 ? 'burnt' : '', 0), x + dx * 0.135, y + dy * 0.135, z, { a: type === 'fort' ? 0.4 : (i % 3 - 1) * 0.35, scale: type === 'fort' ? 0.052 : type === 'home' ? 0.115 : 0.095 }); });
+    (p.town.works ?? []).forEach((type, i) => b.add(shape(type, 0, 0, false, '', 0), x - 2.6 + i * 1.8, y + 2, z, { scale: 0.075 }));
+    if (p.town.seat) b.add(shape('residence', p.town.rule ? 1 : 0, 0, false, '', 0), x + 3.1, y - 1.3, z, { scale: 0.1 });
     if (p.visited) { b.box(x + 0.2, y - 1.6, z, 0.1, 0.1, 3.6, 0, [92, 60, 38]); b.box(x + 0.85, y - 1.6, z + 2.7, 1.3, 0.07, 0.85, 0, p.town.rule ? [232, 190, 98] : [196, 58, 42]); }
   }
   towns = new THREE.Mesh(b.geometry(), solid); towns.castShadow = towns.receiveShadow = true; scene.add(towns);
 }
 const token = new THREE.Mesh(shapeGeometry('player', 0, 2), solid); token.castShadow = true; scene.add(token);
-const clouds = [], cloud = () => Array.from({ length: 6 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture, color: 0x4a5464, transparent: true, depthWrite: false })); scene.add(s); return s; });
 
 // --- Lying beside it ---
 const props = new THREE.Group(); scene.add(props);
@@ -211,11 +210,7 @@ export function drawTable() {
   const t = performance.now() / 1000, [x, z] = at(player.x, player.y);
   token.geometry = shapeGeometry(state.ship === 'sloop' ? 'player' : state.ship, 0, 2);
   token.position.set(x, 0.12, z); token.rotation.set(0, -player.a, 0); token.scale.setScalar(0.19);
-  storms.forEach((s, i) => (clouds[i] ??= cloud()).forEach((c, k) => {
-    const [a, b] = at(s.x, s.y), r = s.r * K, turn = s.phase + k * 1.26 + state.time * 0.1, far = k ? r * 0.5 : 0;
-    c.visible = Math.abs(a) < SIDE / 2 && Math.abs(b) < SIDE / 2;
-    c.position.set(a + Math.cos(turn) * far, 3.6 + (k % 3) * 0.5, b + Math.sin(turn) * far); c.scale.set(r * 1.5, r * 0.95, 1); c.material.opacity = 0.62; c.material.color.setRGB(0.07 + s.flash * 0.7, 0.085 + s.flash * 0.7, 0.12 + s.flash * 0.7);
-  }));
+
   flame.scale.y = 1.4 + Math.sin(t * 13) * 0.12; candle.visible = beside; candle.intensity = 900 * (0.93 + Math.sin(t * 11) * 0.04 + Math.sin(t * 17) * 0.03);
   if (t > shaded) { shaded = t + 0.4; lamp.shadow.needsUpdate = true; }
   const px = Math.min(devicePixelRatio || 1, 1.5);

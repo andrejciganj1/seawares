@@ -13,7 +13,7 @@
 - Quests on the notice board of every tavern, from urgent letters and treasure maps to work no honest captain would take.
 - A port of your own to govern, with taxes, a treasury and public works.
 - Raiders to fight, wardens to avoid, and hidden pirate coves that ask no questions.
-- Wind, currents and storms that affect how you sail.
+- Wind, currents and storms that affect how you sail, and rocks and piers that damage a ship that runs into them.
 - A crew that needs food and water, sails faster when morale is high, and likes a musician aboard.
 - A small boat to start with, and bigger ships to earn. Treat the crew badly and they may take yours.
 
@@ -149,9 +149,9 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 | Path | What is there |
 |---|---|
 | `src/state.js` | Shared game state |
-| `src/world/` | Islands, ports, pathfinding, town plans (`town.js`), how ports grow (`growth.js`) and where goods are made from others (`industry.js`) |
+| `src/world/` | Islands, ports, pathfinding, rocks and piers (`hazards.js`), town plans (`town.js`), how ports grow (`growth.js`) and where goods are made from others (`industry.js`) |
 | `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`), governing a port (`governor.js`) and the update loop |
-| `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
+| `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` holds the colours every view shares, `models.js` the buildings, `shipModels.js` the ships and `figures.js` the people, all made of the solids in `parts.js` |
 | `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |
 | `src/music/` | The tunes as notes (`songs.js`), the band that plays them (`player.js`) and which tune plays where (`index.js`) |
 | `src/ui/` | HUD and port screens |
@@ -160,7 +160,7 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 
 ## Music
 
-Ten original tunes in the style of about 1650 to 1725: three for the sea, four for taverns and three for pirate coves. Every tavern's bard knows a different set. The instruments in `src/music/samples.mp3` come from the MuseScore General SoundFont, used under the MIT License. See [its notices](src/music/SAMPLES-LICENSE.md).
+Ten original tunes in the style of about 1650 to 1725: three for the sea, four for taverns and three for pirate coves. Every tavern's band knows a different set, and each player moves to the notes of their own part. The instruments in `src/music/samples.mp3` come from the MuseScore General SoundFont, used under the MIT License. See [its notices](src/music/SAMPLES-LICENSE.md).
 
 ## Artwork
 

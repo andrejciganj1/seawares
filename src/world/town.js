@@ -137,10 +137,10 @@ export function layoutTown(p) {
   const fits = (lot, gap = 1.5) => corners(lot).every(([x, y]) => buildable(x, y)) && free(lot.x, lot.y)
     && lots.every(o => !overlap(lot, o, gap))
     && roads.every(r => r.pts.every(([x, y]) => !near(lot, x, y, r.w / 2 + 0.5)));
-  function plot(r, i, k, w, d) {
+  function plot(r, i, k, w, d) { // buildings turn their front to the street
     const [x, y] = r.pts[i], [x0, y0] = r.pts[Math.max(0, i - 1)], [x1, y1] = r.pts[Math.min(r.pts.length - 1, i + 1)];
     const a = Math.atan2(y1 - y0, x1 - x0), off = (r.w / 2 + d / 2 + 2) * k;
-    return { x: x - Math.sin(a) * off, y: y + Math.cos(a) * off, a, w, d, road: r, i, far: r.dist + i * STEP };
+    return { x: x - Math.sin(a) * off, y: y + Math.cos(a) * off, a: k > 0 ? a : a + Math.PI, w, d, road: r, i, far: r.dist + i * STEP };
   }
   for (const work of p.pirate ? WORKS.filter(w => w.at === 0) : [...WORKS.slice(0, 3), ...PATRON_PLOTS, ...WORKS.slice(3)]) {
     const r = roads.find(q => q.name === work.road);

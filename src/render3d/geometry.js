@@ -2,6 +2,7 @@
 // Game space is (x, y) on the map with z up; three.js has y up, so a point (x, y, z) here becomes (x, z, y) there.
 import * as THREE from '../../vendor/three/three.module.js';
 import { model } from '../render/models.js';
+import { figure } from '../render/figures.js';
 import { mix } from '../render/style.js';
 
 const tmp = new THREE.Color();
@@ -16,7 +17,9 @@ export const MOODS = {
 
 /** A growing list of triangles with normals and colours, written straight into typed arrays. */
 export class Batch {
-  constructor(n = 3000) { this.n = 0; this.alloc(n); }
+  constructor(n = 3000) { this.n = 0; this.alloc(n); this.trimmings = null; }
+  /** Where to put things that throw no shadow. They come last in the finished mesh, so that the shadows can be drawn without them. */
+  get light() { return this.trimmings ??= new Batch(1500); }
   alloc(n) {
     const old = this.pos ? [this.pos, this.nor, this.col] : null;
     this.pos = new Float32Array(n * 3); this.nor = new Float32Array(n * 3); this.col = new Float32Array(n * 3); this.cap = n;
@@ -39,6 +42,7 @@ export class Batch {
   }
   /** Add a finished shape at a place on the map. */
   add(s, x, y, z, { a = 0, scale = 1, tall = 1 } = {}) {
+    if (s.trimmings) this.light.add(s.trimmings, x, y, z, { a, scale, tall });
     this.room(s.n);
     const c = Math.cos(a), k = Math.sin(a), o = this.n * 3, { pos, nor, col } = this;
     for (let i = 0; i < s.n * 3; i += 3) {
@@ -66,35 +70,58 @@ export class Batch {
       this.face(Array.from({ length: 7 }, (_, k) => q(x1 + Math.cos(k / 7 * Math.PI * 2) * w / 2, y1 + Math.sin(k / 7 * Math.PI * 2) * w / 2)), up, col);
     }
   }
+  /** Give back the room that was not needed. */
+  trim() { const n = this.n * 3; this.pos = this.pos.slice(0, n); this.nor = this.nor.slice(0, n); this.col = this.col.slice(0, n); this.cap = this.n; this.trimmings?.trim(); }
   geometry() {
-    const g = new THREE.BufferGeometry(), n = this.n * 3;
-    for (const [name, a] of [['position', this.pos], ['normal', this.nor], ['color', this.col]]) g.setAttribute(name, new THREE.BufferAttribute(a.slice(0, n), 3));
+    // Normals and colours are packed into small integers, which takes a third off what the graphics card has to hold and read
+    const lots = [this, this.trimmings].filter(Boolean), n = lots.reduce((s, b) => s + b.n, 0);
+    const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint16Array(n * 4);
+    let i = 0;
+    for (const b of lots) {
+      pos.set(b.pos.subarray(0, b.n * 3), i / 4 * 3);
+      for (let k = 0; k < b.n * 3; k += 3, i += 4) for (let j = 0; j < 3; j++) { nor[i + j] = Math.round(b.nor[k + j] * 127); col[i + j] = Math.round(Math.min(1, b.col[k + j]) * 65535); }
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+    const c = new THREE.InterleavedBuffer(col, 4); g.setAttribute('color', new THREE.InterleavedBufferAttribute(c, 3, 0, true)); g.userData.core = this.n;
     return g;
   }
 }
 
 const shapes = new Map();
-/** One of the game's models as a shape. `mood` recolours it: burnt out, or shut up and left. */
-export function shape(type, v = 0, level = 0, cove = false, mood = '') {
-  const key = `${type}|${v}|${level}|${cove}|${mood}`;
+/** One of the game's models as a shape. `mood` recolours it: burnt out, or shut up and left. `detail` is 0 for the plain body, 1 or 2, see render/parts.js. */
+export function shape(type, v = 0, level = 0, cove = false, mood = '', detail = 2) {
+  const key = `${type}|${v}|${level}|${cove}|${mood}|${detail}`;
   let b = shapes.get(key);
   if (b) return b;
   b = new Batch(900);
-  for (const part of model(type, v, level, cove)) for (const f of part.f) {
-    const col = linear(MOODS[mood](f.col)), lift = f.ink || f.flat ? 0 : 0.12; // windows and doors sit just proud of the wall
-    const pts = f.pts.map(q => [q[0] + f.n[0] * lift, q[1] + f.n[1] * lift, q[2] + f.n[2] * lift]);
-    b.face(pts, f.n, col);
-    if (f.flat) b.face(pts, f.n.map(k => -k), col); // sails and flags have two sides
+  for (const part of model(type, v, level, cove)) if (part.grade <= detail && !(detail && part.far) && !(mood && part.alive)) for (const f of part.f) {
+    const into = part.cast ? b : b.light, col = linear(MOODS[mood](f.col)), pts = f.lift ? f.pts.map(q => [q[0] + f.n[0] * f.lift, q[1] + f.n[1] * f.lift, q[2] + f.n[2] * f.lift]) : f.pts;
+    into.face(pts, f.n, col);
+    if (f.flat) into.face(pts, f.n.map(k => -k), col); // sails and flags have two sides
   }
-  shapes.set(key, b);
+  b.trim(); shapes.set(key, b);
   return b;
 }
+const bare = (r, o, cam, view, g) => { if (g.userData.core !== undefined) g.setDrawRange(0, g.userData.core); }, dressed = (r, o, cam, view, g) => { if (g.userData.core !== undefined) g.setDrawRange(0, Infinity); };
+/** Let a mesh throw and catch shadows. */
+export function shaded(mesh) { mesh.castShadow = mesh.receiveShadow = true; mesh.onBeforeShadow = bare; mesh.onAfterShadow = dressed; return mesh; }
 const meshes = new Map();
 /** The same as a geometry of its own, for things that move. */
 export function shapeGeometry(...args) {
   const b = shape(...args);
   if (!meshes.has(b)) meshes.set(b, b.geometry());
   return meshes.get(b);
+}
+/** Someone too far away to make out: legs, coat and head. */
+export function speckGeometry(look) {
+  const b = new Batch(120); b.box(0, 0, 0, 0.7, 1, 1.5, 0, look.legs); b.box(0, 0, 1.5, 0.8, 1.4, 1.1, 0, look.coat); b.box(0, 0, 2.6, 0.75, 0.75, 0.8, 0, look.hatCol ?? [110, 80, 56]);
+  const g = b.geometry(); g.setAttribute('sway', new THREE.Float32BufferAttribute(new Float32Array(b.n), 1)); return g;
+}
+/** A walking figure. Its `sway` says how far each corner swings with every step. */
+export function walkerGeometry(look) {
+  const parts = [], b = new Batch(900), sway = []; figure(parts, 0, 0, 0, 0, 1, look);
+  for (const p of parts) for (const f of p.f) { const from = b.n; b.face(f.pts, f.n, linear(f.col)); if (f.flat) b.face(f.pts, f.n.map(k => -k), linear(f.col)); for (let i = from; i < b.n; i++) sway.push(p.swing ? p.swing * Math.max(0, p.pivot - b.pos[i * 3 + 1]) * 0.55 : 0); }
+  const g = b.geometry(); g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 1)); return g;
 }
 
 // Trees and rocks, a few simple solids each

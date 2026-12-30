@@ -13,11 +13,12 @@ import { HAZE, mix } from '../render/style.js';
 import { drawQuestsAtSea } from '../render/questMarks.js';
 import { drawWeather, drawWind } from '../render/overlay.js';
 import { R, fit, skyDome, cloudTexture } from './renderer.js';
-import { shapeGeometry } from './geometry.js';
+import { FOLK } from '../render/figures.js';
+import { shapeGeometry, walkerGeometry, speckGeometry } from './geometry.js';
 import { makeWater } from './water.js';
 import { tendDrift } from './drift.js';
 import { Island, sites, groundAt, solid, along } from './land.js';
-import { Puffs, Ribbons, Swarm } from './effects.js';
+import { Puffs, Ribbons, Swarm, Crowd, Fleet } from './effects.js';
 
 const scene = new THREE.Scene(), haze = new THREE.Color();
 scene.fog = new THREE.Fog(0, 900, 2400);
@@ -25,14 +26,14 @@ const sun = new THREE.DirectionalLight(0xffffff, 3), sky = new THREE.HemisphereL
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.7; sun.shadow.radius = 2;
 scene.add(sun, sun.target, sky);
 const sea = makeWater(), puffs = new Puffs(), ribbons = new Ribbons();
-const people = new Swarm(new THREE.BoxGeometry(1.5, 3.4, 1.5).translate(0, 1.7, 0), 400, [[172, 66, 48], [58, 92, 132], [246, 232, 200], [112, 128, 72], [90, 64, 46]]);
+const people = new Crowd(FOLK.map(walkerGeometry), 80), specks = new Crowd(FOLK.map(speckGeometry), 80, false), fleet = new Fleet(scene, solid);
 const shot = new Swarm(new THREE.IcosahedronGeometry(1.9, 1), 120, [[30, 32, 36]]);
 const chests = new Swarm(new THREE.BoxGeometry(9, 9, 9), 80, [[168, 116, 58], [255, 215, 106], [77, 85, 94]]);
 const gulls = (() => { // two wings meeting at the body; flapping stretches them up and down
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([3, 0, 0, -2, 0, 0, -2, 1.6, 7, 3, 0, 0, -2, 1.6, -7, -2, 0, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   const s = new Swarm(g, 40, [[252, 250, 244]]); s.mesh.material.side = THREE.DoubleSide; s.mesh.castShadow = false; return s;
 })();
-scene.add(gulls.mesh, sea, puffs.points, ribbons.mesh, people.mesh, shot.mesh, chests.mesh);
+scene.add(gulls.mesh, sea, puffs.points, ribbons.mesh, ...[...people.kinds, ...specks.kinds].map(k => k.mesh), shot.mesh, chests.mesh);
 
 const dome = skyDome(); scene.add(dome);
 
@@ -40,47 +41,54 @@ const dome = skyDome(); scene.add(dome);
 const banks = [], bank = () => Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture, color: 0x3a4250, transparent: true, depthWrite: false, fog: false })); s.renderOrder = 6; scene.add(s); return s; });
 
 // --- What is on the map
-const built = new Map();
-function tendLand(x, y, reach) {
+const built = new Map(); let sight = 1;
+const tended = { x: 1e9, y: 0, reach: 0, sites: '', now: () => { let s = ''; for (const is of built.keys()) s += sites(portOn(is)); return s; } };
+const onIsland = new Map(), portOn = is => { if (!onIsland.size) for (const p of ports) onIsland.set(p.island, p); return onIsland.get(is); };
+/** How large one world px at a place looks to the viewer, in screen px. */
+const magnified = (x, y, z = 0) => sight / Math.max(1, Math.hypot(cam.position.x - x, cam.position.y - z, cam.position.z - y));
+/** How much detail shows at a size, with some slack so that it does not flicker between two. */
+const grade = (size, was, some, full) => size > full * (was > 1 ? 0.88 : 1) ? 2 : size > some * (was > 0 ? 0.88 : 1) ? 1 : 0;
+function tendTowns(all) {
+  for (const i of built.values()) if (i.group.visible && i.town) i.town.update(state.time, grade(magnified(i.town.p.x, i.town.p.y), i.town.detail, 1, 2.3), all);
+}
+function tendLand(x, y, reach, all) {
   let fresh = 0;
+  if (Math.abs(x - tended.x) < 30 && Math.abs(y - tended.y) < 30 && reach === tended.reach && tended.sites === tended.now()) return tendTowns(all);
   const near = islands.map(is => [Math.hypot(is.x - x, is.y - y) - is.r * 1.3, is]).sort((a, b) => a[0] - b[0]);
   for (const [gap, is] of near) {
     let have = built.get(is);
-    const port = ports.find(p => p.island === is);
+    const port = portOn(is);
     if (have && have.sites !== sites(port)) { scene.remove(have.group); have.dispose(); built.delete(is); have = null; }
     if (gap > reach + 1200) { if (have) { scene.remove(have.group); have.dispose(); built.delete(is); } continue; }
     if (!have && (gap < 600 || !fresh) && gap < reach + 400) { const made = new Island(is, port); built.set(is, made); scene.add(made.group); fresh++; }
     const i = built.get(is);
-    if (i) { i.group.visible = gap < reach; if (i.group.visible) i.town?.update(state.time); }
+    if (i) i.group.visible = gap < reach;
   }
+  if (!fresh) Object.assign(tended, { x, y, reach, sites: tended.now() }); // look again next frame while islands are still going up
+  tendTowns(all);
 }
-const fleet = new Map(); // a mesh for each ship and boat in sight
-function moor(o, geometry, x, y, z, a, scale, roll = 0, pitch = 0) {
-  let m = fleet.get(o);
-  if (!m) { m = new THREE.Mesh(geometry, solid); m.castShadow = m.receiveShadow = true; m.rotation.order = 'YXZ'; fleet.set(o, m); scene.add(m); }
-  m.geometry = geometry; m.position.set(x, z, y); m.rotation.set(roll, -a, pitch); m.scale.setScalar(scale); m.seen = true; m.visible = true;
-}
+const frustum = new THREE.Frustum(), clip = new THREE.Matrix4(), bubble = new THREE.Sphere();
+/** Is something of radius `r` in the picture, or near enough for its shadow to be? */
+const inSight = (x, y, r) => { bubble.center.set(x, 10, y); bubble.radius = r + 40; return frustum.intersectsSphere(bubble); };
 const SHIP_SCALE = 1.2;
 const looksLike = s => s.kind === 'player' && state.ship !== 'sloop' ? state.ship : s.kind;
 function drawFleet(list, x, y, reach) {
-  for (const m of fleet.values()) m.seen = false;
   const t = state.time, rough = 1 + state.playerStorm * 3;
   for (const s of list) {
-    if (Math.hypot(s.x - x, s.y - y) > reach) continue;
+    if (Math.hypot(s.x - x, s.y - y) > reach || !inSight(s.x, s.y, 90)) continue; // 90 takes in the wake
     const sails = s.sails ?? (s.sailNow > 0.7 ? 2 : s.sailNow > 0.25 ? 1 : 0), ph = (s.id ?? s.hp ?? 0) * 0.7 + (s.kind?.length ?? 0);
     const lean = sails * 0.035 * Math.sin(state.windA - s.a);
-    moor(s.ref ?? s, shapeGeometry(looksLike(s), 0, sails), s.x, s.y, -0.8 + Math.sin(t * 1.4 + ph) * 0.35 * rough, s.a, SHIP_SCALE, lean + Math.sin(t * 1.1 + ph) * 0.02 * rough, Math.sin(t * 0.9 + ph) * 0.012 * rough);
+    fleet.add(shapeGeometry(looksLike(s), 0, sails, false, '', grade(magnified(s.x, s.y), 0, 0.8, 1.5)), s.x, s.y, -0.8 + Math.sin(t * 1.4 + ph) * 0.35 * rough, s.a, SHIP_SCALE, lean + Math.sin(t * 1.1 + ph) * 0.02 * rough, Math.sin(t * 0.9 + ph) * 0.012 * rough);
     const w = s.wake;
     if (w?.length >= 4) for (let i = 2; i < w.length; i += 2) { const f = i / w.length, g = (i - 2) / w.length; ribbons.strip(w[i - 2], w[i - 1], 1.5 + 4.5 * (1 - g), 0.3 * g, w[i], w[i + 1], 1.5 + 4.5 * (1 - f), 0.3 * f); }
   }
   for (const b of boats) {
-    if (!afloat(b) || Math.hypot(b.x - x, b.y - y) > reach) continue;
+    if (!afloat(b) || Math.hypot(b.x - x, b.y - y) > reach || !inSight(b.x, b.y, 40)) continue;
     const moving = b.state === 'out' || b.state === 'home';
-    moor(b, shapeGeometry('fisher', b.v, moving ? 1 : 0), b.x, b.y, -0.3 + Math.sin(t * 1.8 + b.i) * 0.3, b.a, 1.2, Math.sin(t * 1.5 + b.i) * 0.05);
+    fleet.add(shapeGeometry('fisher', b.v, moving ? 1 : 0, false, '', grade(magnified(b.x, b.y), 0, 1.2, 2.2)), b.x, b.y, -0.3 + Math.sin(t * 1.8 + b.i) * 0.3, b.a, 1.2, Math.sin(t * 1.5 + b.i) * 0.05, 0);
     if (moving) for (const k of [-1, 1]) ribbons.strip(b.x + Math.cos(b.a) * 5, b.y + Math.sin(b.a) * 5, 0.4, 0.35, b.x + Math.cos(b.a + 2.75 * k) * 16, b.y + Math.sin(b.a + 2.75 * k) * 16, 1, 0);
     else if (b.state === 'fish') { const n = netAt(b); for (let i = 0; i < 9; i++) { const a = n.turn + i / 9 * TAU; puffs.add(n.x + Math.cos(a) * n.r, n.y + Math.sin(a) * n.r, 0.6, 2.4, 244, 224, 178, 1); } }
   }
-  for (const [o, m] of fleet) if (!m.seen) { if (o.dead || !ships.includes(o) && !boats.includes(o)) { scene.remove(m); fleet.delete(o); } else m.visible = false; }
 }
 /** Chimneys, burning ruins and townsfolk. */
 function drawLife(x, y, reach) {
@@ -105,12 +113,12 @@ function drawLife(x, y, reach) {
     });
     for (const { lot, until } of town.blazes) { const k = clamp((until - t) / 12, 0.2, 1), z = groundAt(lot.x, lot.y), seed = h2(Math.round(lot.x), 8); fire(lot.x, lot.y, z + 2, seed, 1.3 * k); plume(lot.x, lot.y, z + 8, 12, 110, 70, 48, true, 0.6 * k, seed); }
     if (!close) continue;
-    const folk = dev * (raid > 1.2 ? 0.3 : clamp(p.town.trade / 14, 0.35, 2.4)), roads = p.plan.roads;
+    const folk = dev * (raid > 1.2 ? 0.3 : clamp(p.town.trade / 14, 0.35, 2.4)), roads = p.plan.roads, crowd = magnified(p.x, p.y) > 2.2 ? people : specks;
     for (let k = 0; k < folk; k++) {
       const r = roads[Math.floor(h2(k, 3) * roads.length)], n = town.reach(r, dev);
       if (n < 3) continue;
-      const [px, py] = along(r, n, h2(k, 91) * n * 2 + t * (0.35 + h2(k, 17) * 0.4)), off = (h2(k, 5) - 0.5) * r.w * 0.8;
-      people.add(px + off, py + off, groundAt(px + off, py + off) + 1, 1, k % 5);
+      const u = h2(k, 91) * n * 2 + t * (0.35 + h2(k, 17) * 0.4), [px, py, way] = along(r, n, u), off = (0.12 + h2(k, 5) * 0.28) * r.w, wx = px - Math.sin(way) * off, wy = py + Math.cos(way) * off; // keeping to the right
+      if (inSight(wx, wy, 2)) crowd.add(k, wx, wy, groundAt(wx, wy) + 1.3, way, u * 15, 0.92 + h2(k, 23) * 0.16);
     }
   }
   const mine = ports[state.nearPort];
@@ -129,13 +137,14 @@ function drawStorms(x, y, above) {
 }
 
 // --- Cameras
-const cam = new THREE.PerspectiveCamera(), aim = new THREE.Vector3();
-function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, lens, px, night = 0 }) {
+const cam = new THREE.PerspectiveCamera(), MOVERS = [puffs, ribbons, people, specks, fleet, shot, chests, gulls], aim = new THREE.Vector3();
+function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, lens, px, night = 0, thorough = false }) {
   const cw = Math.round(w * px), ch = Math.round(h * px);
   fit(cw, ch);
-  for (const k of [puffs, ribbons, people, shot, chests, gulls]) k.begin();
-  tendLand(x, y, reach); drawFleet(list, x, y, reach); drawLife(x, y, reach); drawStorms(x, y, !level);
-  for (const k of [puffs, ribbons, people, shot, chests, gulls]) k.end();
+  sight = lens; frustum.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  for (const k of MOVERS) k.begin();
+  tendLand(x, y, reach, thorough); drawFleet(list, x, y, reach); drawLife(x, y, reach); drawStorms(x, y, !level);
+  for (const k of MOVERS) k.end();
   const c = mix(HAZE, [104, 114, 124], night);
   haze.setRGB(c[0] / 255, c[1] / 255, c[2] / 255); // the sea and sky shaders work in display colours
   scene.fog.color.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); scene.fog.near = near; scene.fog.far = far;
@@ -145,12 +154,20 @@ function paint({ x, y, reach, list, light, focus, span, near, far, level, w, h, 
   dome.visible = level; dome.material.uniforms.time.value = state.time; dome.material.uniforms.gloom.value = night;
   R.setClearColor(scene.fog.color);
   sun.color.setRGB(1, 0.89 + night * 0.08, 0.71 + night * 0.24, THREE.SRGBColorSpace); sun.intensity = 3 - night * 1.5; sky.intensity = (level ? 2.5 : 1.9) - night * 0.4;
+  // Shadows are drawn afresh every other frame, which nobody can tell, unless the view has jumped
+  const jumped = Math.hypot(focus[0] - shade.x, focus[1] - shade.y) > 12 || shade.span !== span || shade.light !== light[0];
+  if (jumped || (shade.turn = !shade.turn)) { castShadows(focus, span, light); Object.assign(shade, { x: focus[0], y: focus[1], span, light: light[0] }); }
+  puffs.material.uniforms.lens.value = lens * px;
+  R.render(scene, cam);
+}
+const shade = { x: 1e9, y: 0, span: 0, light: 0, turn: false };
+sun.shadow.autoUpdate = false;
+function castShadows(focus, span, light) {
+  sun.shadow.needsUpdate = true;
   // Move the shadows in whole texels, or their edges crawl as the ship sails
   const texel = span * 2 / 2048, fx = Math.round(focus[0] / texel) * texel, fy = Math.round(focus[1] / texel) * texel, s = sun.shadow.camera;
   sun.target.position.set(fx, 0, fy); sun.position.set(fx + light[0] * 900, light[2] * 900, fy + light[1] * 900);
   if (s.right !== span) { s.left = s.bottom = -span; s.right = s.top = span; s.near = 50; s.far = 1900; s.updateProjectionMatrix(); }
-  puffs.material.uniforms.lens.value = lens * px;
-  R.render(scene, cam);
 }
 const SUN = [-0.56, 0.36, 0.75];
 
@@ -207,7 +224,7 @@ function vista3d(g, view, w, h, hy, list) {
   // In harbour the sun stands behind the viewer's shoulder, whichever way the port faces
   const light = view.lit ? [-ca * 0.5 + sa * 0.42, -sa * 0.5 - ca * 0.42, 0.76] : SUN, ahead = view.lit ? 330 : 520;
   const t = g.getTransform?.(), px = clamp(t ? Math.hypot(t.a, t.b) : 1, 1, 1.5);
-  paint({ x: view.x, y: view.y, reach: view.range, list, light, focus: [view.x + ca * ahead, view.y + sa * ahead], span: view.lit ? 420 : 640, near: view.range * 0.35, far: view.range * 1.15, level: true, w, h, lens: f, px, night: state.stormDark * 0.8 });
+  paint({ x: view.x, y: view.y, reach: view.range, list, light, focus: [view.x + ca * ahead, view.y + sa * ahead], span: view.lit ? 420 : 640, near: view.range * 0.35, far: view.range * 1.15, level: true, thorough: !!view.lit, w, h, lens: f, px, night: state.stormDark * 0.8 });
   g.drawImage(R.domElement, 0, 0, w, h);
   return { a: view.a, f, eye: [view.x, view.y, view.z], project(x, y, z) { const dx = x - view.x, dy = y - view.y, d = Math.max(4, dx * ca + dy * sa); return [w / 2 + (dy * ca - dx * sa) / d * f, hy + (view.z - z) / d * f, d]; } };
 }

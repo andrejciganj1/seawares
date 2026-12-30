@@ -1,8 +1,9 @@
 import { WORLD, TAU, N_TRADERS, N_RAIDERS, N_WARDENS, G, KIND, RECIPES } from '../config.js';
 import { clamp, angDiff } from '../util.js';
 import { rnd } from '../random.js';
-import { ships, state, player, setPlayer, storms } from '../state.js';
+import { ships, state, player, setPlayer, storms, shipLen } from '../state.js';
 import { isLand, currentAt } from '../world/terrain.js';
+import { hullOn, roomAt } from '../world/hazards.js';
 import { pointFree, findPath } from '../world/nav.js';
 import { ports, lawfulPorts, piratePorts, route, inHarbour } from '../world/ports.js';
 import { supply, appeal, recordTrade, settleTrade } from '../world/growth.js';
@@ -14,6 +15,9 @@ import { launchBoats } from './fishing.js';
 import { patrols, orderFor } from './governor.js';
 import { speedFactor, fitHands } from './morale.js';
 import { stormAt } from './storms.js';
+import { toast } from '../ui/toast.js';
+
+const HARD = { rocks: 0.24, pier: 0.16 }; // damage for each unit of speed; a beach does 0.16
 
 export function crewFactor(s) {
   const half = s.maxCrew * 0.5;
@@ -22,7 +26,7 @@ export function crewFactor(s) {
 
 function findClearBerth(cx, cy, self, minSep = 56) {
   const ok = (x, y) => {
-    if (isLand(x, y) || isLand(x + 22, y) || isLand(x - 22, y) || isLand(x, y + 22) || isLand(x, y - 22)) return false;
+    if (isLand(x, y) || isLand(x + 22, y) || isLand(x - 22, y) || isLand(x, y + 22) || isLand(x, y - 22) || !roomAt(x, y)) return false;
     for (const o of ships) {
       if (o === self || o.dead) continue;
       if (Math.hypot(o.x - x, o.y - y) < minSep) return false;
@@ -47,7 +51,7 @@ function mkShip(kind, initial = false) {
 }
 export function resetShip(s, initial = false) {
   const k = KIND[s.kind];
-  Object.assign(s, { hp: k.hp, maxHp: k.hp, cannons: k.cannons, speed: k.speed, crew: k.crew, maxCrew: k.crew, rl: 0, rr: 0, v: 0, dead: false, respawn: 0, bumpT: 0,
+  Object.assign(s, { hp: k.hp, maxHp: k.hp, cannons: k.cannons, speed: k.speed, crew: k.crew, maxCrew: k.crew, rl: 0, rr: 0, v: 0, dead: false, respawn: 0, bumpT: 0, backT: 0, strayT: 0, mark: null,
     path: null, pi: 0, state: 'roam', timer: 0, target: null, enemy: null, enemyT: 0, scanT: Math.random() * 0.5, stuckT: 0, chaseT: 0, captain: null, lair: null, ordered: false });
   s.cargo.fill(0); s.wake.length = 0; s.a = Math.random() * TAU;
   if (s.kind === 'player') {
@@ -143,6 +147,7 @@ export function stepShip(s, dt, turn, sail) {
   const cosW = Math.cos(angDiff(s.a, state.windA));
   const wf = (0.38 + 0.62 * (0.5 + 0.5 * cosW)) * (1 + stInt * (0.65 * cosW + 0.18));
   if (isAnchored) s.v += clamp(-s.v, -95 * dt, 95 * dt);
+  else if (s.backT > 0) { s.backT -= dt; s.v += clamp(-16 - s.v, -50 * dt, 35 * dt); } // backing off what it ran into
   else s.v += clamp(s.speed * speedFactor(s) * wf * s.sailNow - s.v, -50 * dt, 35 * dt);
   const chop = stInt > 0 && !isAnchored ? Math.sin(state.time * 2.4 + s.x * 0.015) * stInt * 0.36 : 0;
   s.a += (turn * 1.5 * (isAnchored ? 0 : (0.35 + 0.65 * Math.min(1, Math.abs(s.v) / 50))) + chop) * dt;
@@ -152,12 +157,25 @@ export function stepShip(s, dt, turn, sail) {
     const spd = Math.abs(s.v);
     s.v = -spd * 0.4;
     if (spd > 8 && s.bumpT <= 0) { s.bumpT = 0.55; damage(s, null, Math.max(2, Math.round(spd * 0.16))); }
-  } else { s.x = nx; s.y = ny; }
+  } else {
+    // Rocks and piers stop a hull that sails further into them; one that already touches can always back out
+    const on = s.strayT > 0 ? null : hullOn(nx, ny, s.a, shipLen(s));
+    if (on && on.deep > (hullOn(s.x, s.y, s.a, shipLen(s))?.deep ?? 0)) {
+      const spd = Math.abs(s.v);
+      s.v *= -0.4; if (s !== player) s.backT = 2.2;
+      if (spd > 8 && s.bumpT <= 0) {
+        s.bumpT = 0.55;
+        if (s === player) toast(on.what === 'rocks' ? 'You struck the rocks!' : 'You ran into the pier!');
+        damage(s, null, Math.max(2, Math.round(spd * HARD[on.what])));
+      }
+    } else { s.x = nx; s.y = ny; }
+  }
   if (!((s === player && (state.docked >= 0 || state.anchored)) || s.state === 'docked')) {
     const cur = currentAt(s.x, s.y);
     const wx = Math.cos(state.windA) * stInt * 24, wy = Math.sin(state.windA) * stInt * 24;
     const cx = s.x + (cur.x + wx) * dt, cy = s.y + (cur.y + wy) * dt;
-    if (!isLand(cx, cy) && !isLand(cx + c * 10, cy + sn * 10)) { s.x = cx; s.y = cy; }
+    const on = s.strayT > 0 ? null : hullOn(cx, cy, s.a, shipLen(s));
+    if (!isLand(cx, cy) && !isLand(cx + c * 10, cy + sn * 10) && !(on && on.deep > (hullOn(s.x, s.y, s.a, shipLen(s))?.deep ?? 0))) { s.x = cx; s.y = cy; }
   }
   s.rl = Math.max(0, s.rl - dt); s.rr = Math.max(0, s.rr - dt);
   s.bumpT = Math.max(0, s.bumpT - dt);

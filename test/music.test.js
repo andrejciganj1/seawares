@@ -44,7 +44,7 @@ test('every tavern has its own set, and coves keep to darker tunes', () => {
     for (const i of list) for (const id of M.tavernSet(i)) assert.equal(SONGS.find(s => s.id === id).place, place);
 });
 
-test('the bard moves on through the set and starts over', () => {
+test('the band moves on through the set and starts over', () => {
   const pi = lawfulPorts[0], set = M.tavernSet(pi);
   calls.length = 0;
   M.playTavern(pi);

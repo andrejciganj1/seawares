@@ -13,6 +13,7 @@ import { makeWater } from './water.js';
 import { solid } from './land.js';
 import { shapeGeometry } from './geometry.js';
 import { Puffs } from './effects.js';
+import { Band } from './band.js';
 import { Kit, people, WOOD, OAK, PALE, IRON, STONE, BRASS, LINEN } from './kit.js';
 
 const mesh = (k, material = solid, cast = true) => { const m = new THREE.Mesh(k.geometry(), material); m.castShadow = cast; m.receiveShadow = cast; return m; };
@@ -42,12 +43,12 @@ function outdoors(eye, look, fov) {
     dome.material.uniforms.gloom.value = cove ? 0.75 : state.stormDark * 0.8; sun.intensity = (cove ? 1.5 : 3) * (1 - state.stormDark * 0.5); sky.intensity = cove ? 1.35 : 2.1;
     gulls.forEach((g, i) => { const a = t * (0.16 + i * 0.02) + i * 2; g.position.set(Math.cos(a) * (18 + i * 7), 17 + i * 2.2, -46 + Math.sin(a) * 20); g.rotation.y = -a; g.scale.y = 0.4 + Math.sin(t * 7 + i * 2) * 1.6; });
   };
-  return { scene, cam, puffs, tick };
+  return { scene, cam, puffs, tick, light: sun, rest: 0.5 };
 }
 /** The far side of the bay, and ships lying at anchor in it. */
 function bay(k, cove, seed) {
   for (const [x, z, r, h] of [[-190, -330, 120, 26], [-60, -420, 90, 17], [150, -350, 130, 30], [260, -300, 80, 22]]) k.ball(x, -4, z, r, h, 50, cove ? [84, 92, 82] : [126, 156, 92]);
-  if (!cove) for (let i = 0; i < 16; i++) { const x = (i < 8 ? -150 : 90) + (i % 8) * 13; k.model(['home', i % 4, i % 3], x, i < 8 ? 5 + (i * 7) % 9 : 7 + (i * 5) % 10, -292 + (i * 5) % 9, h2(i, seed), 0.9); }
+  if (!cove) for (let i = 0; i < 16; i++) { const x = (i < 8 ? -150 : 90) + (i % 8) * 13; k.model(['home', i % 4, i % 3, false, '', 1], x, i < 8 ? 5 + (i * 7) % 9 : 7 + (i * 5) % 10, -292 + (i * 5) % 9, h2(i, seed), 0.9); }
 }
 const ship = (type, x, z, a, scale, sails = 0) => { const m = new THREE.Mesh(shapeGeometry(type, 0, sails), solid); m.position.set(x, -3.2, z); m.rotation.y = a; m.scale.setScalar(scale); m.castShadow = true; return m; };
 
@@ -132,13 +133,11 @@ const tavern = {
     lamp.position.set(0.6, 10.2, 3); lamp.target.position.set(0, 0, -1.4); lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.002; lamp.shadow.normalBias = 0.05;
     hearth.position.set(9.6, 2.4, -2.2); bar.position.set(-7.4, 6, 1); back.position.set(-2.4, 7.4, -7.5);
     scene.add(air, lamp, lamp.target, hearth, bar, back, puffs.points);
-    // The two who raise their mugs, and the bard, move
+    // The two who raise their mugs, and the band, move
     const extras = [people[6], people[3]].map((w, i) => { const k = new Kit(3000); k.person(0, 0, 0, 0, { ...w, pose: 'cheer' }); const m = mesh(k); m.position.set(i ? 1.7 : -1.5, 0, -3.7 - i * 0.3); m.rotation.y = i ? -0.3 : 0.3; scene.add(m); return m; });
-    const k = new Kit(4000); k.person(0, 0.35, 0, 0, { coat: [84, 104, 72], legs: [78, 62, 50], hat: 'none', hair: [112, 74, 44], pose: 'sit' });
-    k.ball(0.15, 1.95, 0.62, 0.5, 0.52, 0.2, [206, 142, 76]); k.tube(0.15, 1.95, 0.83, 0.15, 0.02, [60, 38, 26], { rx: Math.PI / 2 }); k.beam([0.5, 2.15, 0.65], [1.75, 2.75, 0.55], 0.13, OAK);
-    const bard = mesh(k); bard.position.set(6.6, 0, -0.4); bard.rotation.y = -0.45; scene.add(bard);
+    const bands = [false, true].map(cove => new Band(cove, scene));
     const notes = Array.from({ length: 3 }, () => { const n = new Kit(200); n.ball(0, 0, 0, 0.14, 0.11, 0.08, [255, 222, 130]); n.box(0.12, 0, 0, 0.04, 0.55, 0.04, [255, 222, 130]); n.box(0.22, 0.45, 0, 0.22, 0.08, 0.04, [255, 222, 130], 0, -0.5); const m = mesh(n, glowing, false); scene.add(m); return m; });
-    return { scene, cam, puffs, hearth, lamp, bar, extras, bard, notes };
+    return { scene, cam, puffs, light: lamp, rest: 0.09, hearth, lamp, bar, extras, bands, notes };
   },
   build(r, p) {
     const k = new Kit(80000), g = new Kit(2000), cove = p.pirate, plaster = cove ? [112, 92, 76] : [214, 186, 142];
@@ -154,7 +153,7 @@ const tavern = {
     k.person(-9.2, 0, 1.3, 1.1, { coat: LINEN, legs: [70, 58, 50], hair: cove ? [44, 36, 34] : [206, 204, 198], beard: true, apron: !cove, hat: cove ? 'scarf' : 'none', hatCol: [122, 38, 36], pose: 'work' }, 1.12);
     k.box(-6.5, 2.26, 2.6, 1.5, 0.03, 2.1, [236, 218, 174], 0.12); k.tube(-6.6, 2.34, 3.65, 0.12, 1.5, [246, 230, 192], { rz: Math.PI / 2, n: 7 }); k.tube(-6.1, 2.34, 1.52, 0.12, 1.5, [246, 230, 192], { rz: Math.PI / 2, n: 7 });
     k.mug(-6.2, 2.25, 0.4); k.mug(-6.9, 2.25, -1.4); k.bottle(-6.8, 2.25, 4.8); k.bottle(-6.2, 2.25, 5.2, [120, 54, 44]); k.person(-4.6, 0, -1.5, -1.4, { ...people[5], pose: 'work' });
-    for (const [x, z] of [[-4.5, 2.9], [-4.4, 5]]) { k.tube(x, 1.35, z, 0.55, 0.16, PALE); for (let i = 0; i < 3; i++) k.beam([x + Math.cos(i * 2.1) * 0.5, 0, z + Math.sin(i * 2.1) * 0.5], [x, 1.38, z], 0.13, OAK); }
+    for (const [x, z] of [[-4.5, 2.9], [-4.4, 5]].slice(lookingForShip(p) ? 1 : 0)) { k.tube(x, 1.35, z, 0.55, 0.16, PALE); for (let i = 0; i < 3; i++) k.beam([x + Math.cos(i * 2.1) * 0.5, 0, z + Math.sin(i * 2.1) * 0.5], [x, 1.38, z], 0.13, OAK); }
     // The table, with as many sailors as there are for hire
     k.table(0, 0, -0.2, 4, 2.7, 1.85, WOOD); k.table(3.4, 0, -8.3, 3, 1.7, 1.7); k.person(3, 0, -9.7, 0, { ...people[1], pose: 'sit' }); k.person(5, 0, -8.4, -1.4, { ...people[2], pose: 'sit' });
     for (let i = 0; i < Math.min(8, Math.floor(p.crewAvail)); i++) {
@@ -163,15 +162,17 @@ const tavern = {
       if (i < 6) k.mug(x * 0.62, 1.87, -0.2 + (z + 0.2) * 0.42);
     }
     for (const [x, z] of [[-0.5, 0.2], [0.3, -0.5], [0.6, 0.5]]) { k.candle(x, 1.87, z); g.ball(x, 2.5, z, 0.08, 0.17, 0.08, FLAME); }
-    // A musician looking for a ship, by the table with their instrument
+    // A musician looking for a ship, by the bar with their instrument
     const hopeful = lookingForShip(p);
-    if (hopeful) k.at(4.5, 0, 2.4, -0.35, s => { s.person(0, 0, 0, 0, { coat: [128, 50, 62], legs: [62, 58, 70], hat: 'tricorn', hatCol: [58, 44, 60], hair: [120, 80, 46], pose: 'work' }); INSTRUMENTS[hopeful.instrument](s); });
-    // Hearth, and a barrel for the bard
+    if (hopeful) k.at(-4.1, 0, 3.4, 0.3, s => { s.person(0, 0, 0, 0, { coat: [128, 50, 62], legs: [62, 58, 70], hat: 'tricorn', hatCol: [58, 44, 60], hair: [120, 80, 46], pose: 'work' }); INSTRUMENTS[hopeful.instrument](s); });
+    // A low stage for the band
+    k.box(7.2, 0, -2.5, 5.4, 0.42, 3.7, OAK); for (let i = 0; i < 6; i++) k.box(4.95 + i * 0.9, 0.42, -2.5, 0.84, 0.06, 3.8, WOOD);
+    // The hearth
     k.box(12.2, 0, -3, 2, 11.2, 6.4, [150, 138, 122]); k.box(11, 0, -5.6, 1.6, 5, 1.1, STONE); k.box(11, 0, -0.5, 1.6, 5, 1.1, STONE); k.box(10.9, 4.7, -3, 2, 1, 6.6, STONE); k.box(10.6, 5.7, -3, 2.4, 0.32, 7, OAK); k.box(11.16, 0.02, -3, 0.12, 4.7, 4, [38, 28, 24]); k.box(10, 0, -3, 2.8, 0.22, 6, STONE);
     for (let i = 0; i < 14; i++) k.box(11.12, 0.5 + (i % 7) * 1.55 + 0.1, i < 7 ? -6 : 0, 0.24, 1.3, 0.8, i % 2 ? STONE : [174, 160, 140]);
     for (const [z, a] of [[-3.6, 0.3], [-2.5, -0.3], [-3, 0.05]]) k.tube(10.4, 0.36 + Math.abs(a), z, 0.2, 1.7, OAK, { rz: -Math.PI / 2 + 0.05, ry: a }); g.ball(10.7, 0.5, -3, 0.5, 0.14, 1, [255, 120, 44]);
     k.bottle(10.4, 6, -5.4); k.bottle(10.4, 6, -4.8, [120, 54, 44]); k.tube(10.7, 6.7, -3, 0.62, 0.08, BRASS, { rz: Math.PI / 2, n: 14 }); k.candle(10.3, 6, -0.7); g.ball(10.3, 6.63, -0.7, 0.08, 0.17, 0.08, FLAME);
-    k.barrel(6.6, 0, -0.4, 0.72); k.barrel(10.6, 0, 4.2, 1.1);
+    k.barrel(10.6, 0, 4.2, 1.1);
     // Chandelier: a wheel of candles
     k.tube(0.6, 9, -1, 0.05, 2.3, IRON); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, b = (i + 1) / 16 * Math.PI * 2; k.beam([0.6 + Math.cos(a) * 2.1, 8.5, -1 + Math.sin(a) * 2.1], [0.6 + Math.cos(b) * 2.1, 8.5, -1 + Math.sin(b) * 2.1], 0.2, IRON); if (i % 2 === 0) { const x = 0.6 + Math.cos(a) * 2.1, z = -1 + Math.sin(a) * 2.1; k.candle(x, 8.7, z, 0.55); g.ball(x, 9.4, z, 0.1, 0.2, 0.1, FLAME); } if (i % 4 === 0) k.beam([0.6 + Math.cos(a) * 2.1, 8.5, -1 + Math.sin(a) * 2.1], [0.6, 10.2, -1], 0.06, IRON); }
     // The notice board, with one paper for each quest on offer
@@ -183,10 +184,10 @@ const tavern = {
     k.box(8.6, 3.9, -10.9, 3, 3.6, 0.2, OAK); g.box(8.6, 4.1, -10.82, 2.6, 3.2, 0.06, [44, 66, 96]); k.box(8.6, 4.1, -10.76, 0.12, 3.2, 0.06, OAK); k.box(8.6, 5.6, -10.76, 2.6, 0.12, 0.06, OAK);
     const m = mesh(k); m.add(mesh(g, glowing, false)); return m;
   },
-  tick(r, t) {
+  tick(r, t, p) {
     r.hearth.intensity = 105 * flicker(t, 0); r.lamp.intensity = 420 * (0.96 + 0.04 * flicker(t, 3)); r.bar.intensity = 50 * flicker(t * 0.6, 5);
     r.extras.forEach((m, i) => { m.position.y = Math.max(0, Math.sin(t * 2.6 + i * 1.8)) * 0.16; m.rotation.z = Math.sin(t * 2.6 + i * 1.8) * 0.05; });
-    r.bard.rotation.z = Math.sin(t * 2.4) * 0.045; r.bard.rotation.y = -0.45 + Math.sin(t * 1.2) * 0.08;
+    r.bands.forEach((b, i) => { b.group.visible = !!p.pirate === !!i; if (b.group.visible) b.play(ports.indexOf(p), t); });
     r.notes.forEach((n, i) => { const f = (t * 0.3 + i / 3) % 1; n.position.set(7.2 + Math.sin(f * 6 + i) * 0.5 + i * 0.3, 4.3 + f * 2.6, 0.4); n.scale.setScalar(Math.sin(f * Math.PI) * 1.2 + 0.001); });
     fire(r.puffs, 10.5, 0.7, -3, 1.5, t); fire(r.puffs, 10.5, 0.6, -3.9, 0.95, t, 0.4); fire(r.puffs, 10.5, 0.6, -2.1, 0.95, t, 0.7);
   },
@@ -250,6 +251,8 @@ export function drawRoom(canvas, name, p) {
   const plan = ROOMS[name], t = performance.now() / 1000, key = plan.key(p);
   let r = made.get(name);
   if (!r) { r = plan.make(); r.tickSky = r.tick; made.set(name, r); }
+  // Little moves in a room, so its shadows are only drawn again every `rest` seconds, or when something in it changes
+  r.light.shadow.autoUpdate = false; if (t > (r.shaded ?? 0) || r.key !== key || r.port !== p) { r.light.shadow.needsUpdate = true; r.shaded = t + r.rest; }
   if (r.key !== key || r.port !== p) { if (r.body) { r.scene.remove(r.body); r.body.traverse(m => m.geometry?.dispose()); } r.body = plan.build(r, p); r.scene.add(r.body); r.key = key; r.port = p; }
   const w = canvas.width, h = canvas.height;
   r.puffs.begin(); plan.tick(r, t, p); r.puffs.end();
