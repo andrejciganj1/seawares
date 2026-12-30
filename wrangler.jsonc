@@ -2,6 +2,7 @@
   "name": "seawares",
   "compatibility_date": "2026-11-16",
   "workers_dev": false,
+  "previews": {}, // lets Cloudflare build a preview of every pull request
   // .assetsignore lists what is published.
   "assets": { "directory": "." },
   "routes": [{ "pattern": "seawares.gubitakvremena.com", "custom_domain": true }]
