@@ -1,0 +1,7 @@
+# Publish only what the game needs.
+/*
+!/index.html
+!/LICENSE
+!/assets
+!/src
+!/vendor
