@@ -337,6 +337,8 @@ export const audio = (() => {
     await music.play(id, options);
   }
   function stopTune() { music?.stop(); }
+  /** The tune being played and how many seconds into it we are, or null. */
+  const tuneNow = () => running() && music?.playing ? { id: music.playing, at: music.position } : null;
 
   function updateAmbient(speed, isDocked, stormInt = 0) {
     if (!ac || ac.state !== 'running' || !oceanGain || !wakeGain) return;
@@ -349,5 +351,5 @@ export const audio = (() => {
     if (galeGain) galeGain.gain.setTargetAtTime(st * st * (isDocked ? 0.025 : 0.065), t, 0.35);
   }
 
-  return { init, toggleMute, cannon, hit, splash, sink, sail, dock, coin, upgrade, salvage, warn, gull, spyglass, chart, anchor, thunder, running, playTune, stopTune, updateAmbient };
+  return { init, toggleMute, cannon, hit, splash, sink, sail, dock, coin, upgrade, salvage, warn, gull, spyglass, chart, anchor, thunder, running, playTune, stopTune, tuneNow, updateAmbient };
 })();

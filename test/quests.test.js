@@ -165,7 +165,7 @@ test('the board, the reminder, the chart and the spyglass show quests', () => {
   assert.match(dom.elements.panel.innerHTML, /Quest complete/);
   closePanel(); openPanel(home);
   assert.doesNotMatch(dom.elements.panel.innerHTML, /Quest complete/);
-  for (const tab of ['bartender', 'crew', 'bard']) { Object.assign(state, { portTab: 'tavern', tavSel: tab }); renderPortPanel(); }
+  for (const tab of ['bartender', 'crew', 'band']) { Object.assign(state, { portTab: 'tavern', tavSel: tab }); renderPortPanel(); }
   closePanel();
 });
 test('every shipyard counter opens', () => {

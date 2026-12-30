@@ -2,6 +2,7 @@ import { HARBOUR_R } from '../config.js';
 import { clamp, angDiff, dist } from '../util.js';
 import { ships, player, shipLen } from '../state.js';
 import { isLand } from '../world/terrain.js';
+import { hazardAhead } from '../world/hazards.js';
 import { findPath } from '../world/nav.js';
 import { ports, piratePorts, inHarbour } from '../world/ports.js';
 import { recordDelivery } from '../world/growth.js';
@@ -34,21 +35,25 @@ function steerWithAvoidance(s, wantAngle, sailMax) {
     if (w > urgent) urgent = w;
     if (d < safeR * 0.9 && Math.abs(rel) < 0.55) slow = Math.min(slow, 0.35);
   }
+  const ashore = (a, d) => isLand(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d), shut = (a, d) => ashore(a, d) || (!(s.strayT > 0) && hazardAhead(s.x, s.y, a, d));
   let targetA = wantAngle;
   if (urgent > 0.05) {
     const cand = s.a + clamp(avoid, -1.45, 1.45);
-    const candClear = !isLand(s.x + Math.cos(cand) * 65, s.y + Math.sin(cand) * 65);
+    const candClear = !shut(cand, 65);
     if (candClear) targetA = s.a + angDiff(s.a, wantAngle) * (1 - urgent) + clamp(avoid, -1.45, 1.45) * urgent;
     else {
       const alt = s.a - clamp(avoid, -1.45, 1.45);
-      if (!isLand(s.x + Math.cos(alt) * 65, s.y + Math.sin(alt) * 65)) targetA = alt;
+      if (!shut(alt, 65)) targetA = alt;
       else slow = Math.min(slow, 0.25);
     }
   }
-  // Gentle land avoidance ahead
-  if (isLand(s.x + Math.cos(s.a) * 75, s.y + Math.sin(s.a) * 75)) {
-    const leftClear = !isLand(s.x + Math.cos(s.a - 1.1) * 75, s.y + Math.sin(s.a - 1.1) * 75);
-    const rightClear = !isLand(s.x + Math.cos(s.a + 1.1) * 75, s.y + Math.sin(s.a + 1.1) * 75);
+  // Around rocks and piers by the clear heading closest to where it was going
+  if (!(s.strayT > 0) && hazardAhead(s.x, s.y, s.a, 75)) {
+    const way = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3.1].find(o => !shut(wantAngle + o, 75));
+    if (way !== undefined) targetA = wantAngle + way;
+    slow = Math.min(slow, 0.5);
+  } else if (!(s.strayT > 0) && ashore(s.a, 75)) { // gentle land avoidance ahead
+    const leftClear = !ashore(s.a - 1.1, 75), rightClear = !ashore(s.a + 1.1, 75);
     targetA = s.a + (leftClear && !rightClear ? -1.35 : 1.35);
     slow = Math.min(slow, 0.5);
   }
@@ -56,7 +61,14 @@ function steerWithAvoidance(s, wantAngle, sailMax) {
   const sail = (Math.abs(df) > 1 ? 0.45 : sailMax) * slow;
   return { turn: clamp(df * 3, -1, 1), sail };
 }
+/** A ship that gets nowhere for a while is given a new course, and follows it past the shore, rocks and piers around it, so that none is lost there for good. */
+function watchProgress(s, dt) {
+  s.strayT = Math.max(0, (s.strayT ?? 0) - dt);
+  if (!s.mark || Math.hypot(s.x - s.mark.x, s.y - s.mark.y) > 70) s.mark = { x: s.x, y: s.y, t: 0 };
+  else if ((s.mark.t += dt) > 15) { s.mark = null; s.strayT = 15; const e = s.path?.at(-1); if (e) { s.path = findPath(s.x, s.y, e.x, e.y) || s.path; s.pi = 0; } }
+}
 function followPath(s, dt, sailMax) {
+  watchProgress(s, dt);
   const p = s.path[s.pi], lastPt = s.pi === s.path.length - 1;
   if (Math.hypot(p.x - s.x, p.y - s.y) < (lastPt ? 40 : 70)) { s.pi++; if (s.pi >= s.path.length) return true; }
   const q = s.path[s.pi];

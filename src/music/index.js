@@ -13,14 +13,14 @@ const AT_SEA = at('sea');
 const picks = (ids, n) => n === 0 ? [[]] : ids.flatMap(id => picks(ids.filter(x => x !== id), n - 1).map(r => [id, ...r]));
 const TAVERN_SETS = picks(at('tavern'), 3), COVE_SETS = picks(at('cove'), 2);
 
-/** The tunes the bard at port `pi` knows. The strides keep neighbouring ports from sharing a first tune. */
+/** The tunes the band at port `pi` knows. The strides keep neighbouring ports from sharing a first tune. */
 export function tavernSet(pi) {
   return ports[pi].pirate
     ? COVE_SETS[piratePorts.indexOf(pi) * 5 % COVE_SETS.length]
     : TAVERN_SETS[lawfulPorts.indexOf(pi) * 7 % TAVERN_SETS.length];
 }
 
-const turn = new Map();    // port -> how many tunes its bard has moved on
+const turn = new Map();    // port -> how many tunes its band has moved on
 export const tavernTune = pi => {
   const set = tavernSet(pi);
   return SONGS.find(s => s.id === set[(turn.get(pi) ?? 0) % set.length]);
@@ -30,6 +30,8 @@ export function playTavern(pi, next = false) {
   playing = null;
   audio.playTune(tavernTune(pi).id).catch(() => {}); // a tavern without music is still a tavern
 }
+/** What is heard in the tavern at port `pi`, and how far into it we are. Without sound the band plays on by the clock `t`. */
+export const nowPlaying = (pi, t) => audio.tuneNow() ?? { id: tavernTune(pi).id, at: t };
 export const stopTavern = () => audio.stopTune();
 
 let playing = null;        // the instrument heard on deck, or null

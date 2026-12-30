@@ -5,6 +5,7 @@ import { h2, vnoise } from '../random.js';
 import { mix, ground } from '../render/style.js';
 import { sampleHf } from '../world/terrain.js';
 import { hasWork } from '../world/growth.js';
+import { lieOf, piers } from '../world/hazards.js';
 import { Batch, shape, shapeGeometry, shaded, linear, PLANTS } from './geometry.js';
 
 const SEA = 0.18, RELIEF = 150, STEP = 8, MURKY = -0.02; // below this height the sea hides its bed
@@ -32,7 +33,8 @@ function terrain(is) {
 }
 function plant(b, d) {
   const kinds = PLANTS[d.type] ?? PLANTS.tree, r = h2(Math.round(d.x), Math.round(d.y));
-  b.add(kinds[Math.floor(r * kinds.length)], d.x, d.y, d.type === 'reef' ? -1 : heightAt(d.x, d.y) - 0.4, { a: r * 40, scale: d.s / (d.type === 'bush' ? 7 : 11) });
+  if (d.type === 'reef') return b.add(kinds[0], d.x, d.y, -1, lieOf(d));
+  b.add(kinds[Math.floor(r * kinds.length)], d.x, d.y, heightAt(d.x, d.y) - 0.4, { a: r * 40, scale: d.s / (d.type === 'bush' ? 7 : 11) });
 }
 /** Mines, farms and the like, out in the country. */
 function landmark(b, lm, governed) {
@@ -185,11 +187,9 @@ class Town {
       b.add(shape('lamp'), ...off(len - 2, w / 2 - 0.8), 3.8, { scale: 0.9 }); b.add(shape('stack', Math.round(x) & 7), ...off(len * 0.55, -w / 2 + 2), 4, { a, scale: 0.75 });
       if (len > 26) b.add(shape('rowboat'), ...off(len * 0.6, side * (w / 2 + 3.4)), -0.2, { a: a + 0.08, scale: 1 });
     };
-    const a = Math.atan2(p.dy - p.y, p.dx - p.x), len = Math.min(Math.hypot(p.dx - p.x, p.dy - p.y) * 0.65, 36 + dev * 0.32);
-    deck(p.x, p.y, a, len, 8.5);
-    if (!p.pirate && dev > 30) b.box(p.x + Math.cos(a) * len, p.y + Math.sin(a) * len, 3, 7, 18 + dev * 0.18, 1, a, plank);
+    const a = Math.atan2(p.dy - p.y, p.dx - p.x);
+    for (const q of piers(p)) if (q.head) b.box(q.x + Math.cos(a) * q.len / 2, q.y + Math.sin(a) * q.len / 2, 3, q.len, q.w, 1, a, plank); else deck(q.x, q.y, q.a, q.len, q.w, q.rotten);
     if (p.pirate) { b.box(p.x, p.y, 0, 1.2, 1.2, 26, 0, [40, 30, 28]); b.box(p.x + 6.5, p.y, 18, 12, 0.5, 7, 0, [186, 44, 34]); return; }
-    for (const q of plan.piers) if (q.at <= Math.max(dev, peak)) deck(q.x, q.y, q.a, q.len, 7, q.at > dev);
     const n = Math.round(2 + Math.max(dev, peak - 10) * 0.2), wall = [...plan.wall[-1].slice(1, n).reverse(), ...plan.wall[1].slice(0, n)];
     for (let i = 1; i < wall.length; i++) {
       const [x0, y0] = wall[i - 1], [x1, y1] = wall[i], t = Math.atan2(y1 - y0, x1 - x0), x = (x0 + x1) / 2, y = (y0 + y1) / 2, long = Math.hypot(x1 - x0, y1 - y0) + 1.5;

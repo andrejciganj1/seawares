@@ -22,6 +22,18 @@ function nearestFree(cx, cy) {
     }
   return null;
 }
+/** The nearest cell that a ship at (x, y) can sail to in a straight line without touching land, or failing that the nearest one. */
+function wayOut(x, y) {
+  const cx = Math.floor(x / NAV), cy = Math.floor(y / NAV), near = [];
+  if (cellFree(cx, cy)) return [cx, cy];
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) if (cellFree(cx + dx, cy + dy)) near.push([cx + dx, cy + dy, Math.hypot((cx + dx + 0.5) * NAV - x, (cy + dy + 0.5) * NAV - y)]);
+  const clear = ([u, v, d]) => {
+    const c = ((u + 0.5) * NAV - x) / d, s = ((v + 0.5) * NAV - y) / d;
+    for (let t = 20; t < d; t += 8) for (const w of [-14, 0, 14]) if (isLand(x + c * t - s * w, y + s * t + c * w)) return false;
+    return true;
+  };
+  return near.sort((a, b) => a[2] - b[2]).find(clear) ?? nearestFree(cx, cy);
+}
 function los(a, b) {
   const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / 30));
   for (let i = 0; i <= n; i++) if (!pointFree(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false;
@@ -29,7 +41,7 @@ function los(a, b) {
 }
 // A* over the nav grid, returns smoothed list of world points (excluding the start)
 export function findPath(x0, y0, x1, y1) {
-  const s = nearestFree(Math.floor(x0 / NAV), Math.floor(y0 / NAV));
+  const s = wayOut(x0, y0);
   const t = nearestFree(Math.floor(x1 / NAV), Math.floor(y1 / NAV));
   if (!s || !t) return null;
   const si = s[1] * NW + s[0], ti = t[1] * NW + t[0];

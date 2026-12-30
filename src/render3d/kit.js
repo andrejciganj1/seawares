@@ -76,9 +76,10 @@ export class Kit {
     });
   }
   /**
-   * Someone facing +z. `pose`: stand, sit, cheer (one arm up) or work (both arms forward). `hat`: tricorn, scarf, cap, bonnet or none.
+   * Someone facing +z; their right side is -x. `pose`: stand, sit, cheer (one arm up) or work (both arms forward). `hat`: tricorn, scarf, cap, bonnet or none.
+   * `arms` places an arm as [elbow, hand], by side (-1 or 1); null leaves it out, for an arm that moves. `spread` sets the knees apart.
    */
-  person(x, y, z, ry, { coat = [90, 100, 120], legs = [70, 58, 50], hat = 'none', hatCol = [60, 46, 40], skin = 0, hair = [80, 56, 38], pose = 'stand', skirt = false, apron = false, beard = false } = {}, scale = 1) {
+  person(x, y, z, ry, { coat = [90, 100, 120], legs = [70, 58, 50], hat = 'none', hatCol = [60, 46, 40], skin = 0, hair = [80, 56, 38], pose = 'stand', skirt = false, apron = false, beard = false, spread = 0.22, arms = {} } = {}, scale = 1) {
     const face = SKIN[skin % 4], dark = mix(coat, [30, 22, 26], 0.35), pale = mix(coat, [255, 244, 222], 0.3), BOOT = [58, 42, 34], who = coat[0] + legs[1] + skin; // `who` settles small differences
     return this.at(x, y, z, ry, k => {
       const sit = pose === 'sit' || pose === 'cheerSit', hip = sit ? 1.12 : 1.4, gentle = hat === 'tricorn' || who % 3 === 0;
@@ -86,8 +87,8 @@ export class Kit {
         k.tube(0, 0.08, sit ? 0.25 : 0, sit ? 0.84 : 0.78, hip * 0.55, legs, { top: 0.8, n: 12 }); k.tube(0, 0.08 + hip * 0.55, sit ? 0.12 : 0, sit ? 0.67 : 0.625, hip * 0.5, legs, { top: 0.68, n: 12 }); k.tube(0, 0.06, sit ? 0.25 : 0, sit ? 0.86 : 0.8, 0.13, mix(legs, [255, 240, 214], 0.4), { n: 12 });
         for (const s of [-1, 1]) k.ball(s * 0.22, 0.09, sit ? 1.05 : 0.68, 0.14, 0.1, 0.22, BOOT);
       } else for (const s of [-1, 1]) {
-        const hem = s * 0.22, foot = sit ? 0.92 : 0.04, knee = sit ? [hem, hip - 0.1, 0.88] : [hem, 0.82, 0.05], sock = gentle ? [236, 226, 204] : BOOT;
-        k.rod([hem * 0.95, hip - (sit ? 0.06 : 0), 0], knee, 0.22, 0.17, legs); k.ball(...knee, 0.18, 0.17, 0.18, legs); k.rod(knee, [hem, 0.16, foot], 0.15, 0.12, sock); if (!gentle) k.tube(hem, 0.5, sit ? 0.9 : 0.05, 0.2, 0.16, mix(BOOT, [160, 120, 84], 0.4), { n: 8 }); // boot tops
+        const hem = s * spread, foot = sit ? 0.92 : 0.04, knee = sit ? [hem, hip - 0.1, 0.88] : [hem, 0.82, 0.05], sock = gentle ? [236, 226, 204] : BOOT;
+        k.rod([s * 0.21, hip - (sit ? 0.06 : 0), 0], knee, 0.22, 0.17, legs); k.ball(...knee, 0.18, 0.17, 0.18, legs); k.rod(knee, [hem, 0.16, foot], 0.15, 0.12, sock); if (!gentle) k.tube(hem, 0.5, sit ? 0.9 : 0.05, 0.2, 0.16, mix(BOOT, [160, 120, 84], 0.4), { n: 8 }); // boot tops
         k.box(hem, 0, foot + 0.1, 0.27, 0.07, 0.6, [36, 26, 24]); k.ball(hem, 0.14, foot + 0.2, 0.15, 0.13, 0.27, BOOT); k.ball(hem, 0.18, foot - 0.02, 0.15, 0.17, 0.16, BOOT); if (gentle) k.box(hem, 0.2, foot + 0.3, 0.16, 0.05, 0.12, BRASS);
         if (!sit) k.box(s * 0.27, hip - 0.72, -0.22, 0.42, 0.85, 0.12, dark, s * 0.25, 0, 0.12); // coat tails
       }
@@ -101,12 +102,11 @@ export class Kit {
         if (skirt) for (let i = 0; i < 3; i++) k.beam([-0.11, hip + 0.3 + i * 0.2, 0.345], [0.11, hip + 0.44 + i * 0.2, 0.345], 0.03, dark); else { k.ball(0, hip + 1.16, 0.24, 0.17, 0.11, 0.1, hat === 'scarf' ? hatCol : LINEN); k.box(0.03, hip + 0.86, 0.35, 0.13, 0.28, 0.04, hat === 'scarf' ? hatCol : LINEN, 0, 0.12); } // neckcloth
       }
       for (const s of [-1, 1]) {
-        const shoulder = [s * 0.46, hip + 1.06, 0], up = s === 1 && /cheer/.test(pose), out = pose === 'work' || sit || up;
-        const elbow = up ? [s * 0.78, hip + 1.55, 0.2] : out ? [s * 0.62, hip + 0.5, 0.32] : [s * 0.66, hip + 0.5, 0.02], hand = up ? [s * 0.72, hip + 2.12, 0.34] : out ? [s * 0.3, hip + 0.55, 0.92] : [s * 0.64, hip - 0.02, 0.16];
-        const rolled = apron || hat === 'scarf', wrist = elbow.map((q, i) => q + (hand[i] - q) * (rolled ? 0.3 : 0.8)), tip = elbow.map((q, i) => q + (hand[i] - q) * 1.12);
-        k.ball(...shoulder, 0.19, 0.2, 0.2, coat); k.rod(shoulder, elbow, 0.165, 0.14, coat); k.ball(...elbow, 0.14, 0.14, 0.14, coat); k.rod(elbow, wrist, 0.14, 0.125, coat); if (rolled) k.rod(wrist, hand, 0.1, 0.085, face);
-        const cuff = elbow.map((q, i) => q + (hand[i] - q) * (rolled ? 0.18 : 0.66)); k.rod(cuff, wrist, 0.17, 0.18, rolled ? pale : dark); // turned-back sleeves
-        k.ball(...hand, 0.125, 0.12, 0.125, face); k.rod(hand, tip, 0.1, 0.075, face, 6); k.ball(hand[0] - s * 0.1, hand[1] + 0.05, hand[2] + 0.04, 0.05, 0.05, 0.09, face);
+        if (arms[s] === null) continue;
+        const up = s === 1 && /cheer/.test(pose), out = pose === 'work' || sit || up;
+        const elbow = arms[s]?.[0] ?? (up ? [s * 0.78, hip + 1.55, 0.2] : out ? [s * 0.62, hip + 0.5, 0.32] : [s * 0.66, hip + 0.5, 0.02]);
+        const hand = arms[s]?.[1] ?? (up ? [s * 0.72, hip + 2.12, 0.34] : out ? [s * 0.3, hip + 0.55, 0.92] : [s * 0.64, hip - 0.02, 0.16]);
+        k.upperArm([s * 0.46, hip + 1.06, 0], elbow, coat); k.forearm(elbow, hand, coat, face, apron || hat === 'scarf', s);
         if (up) k.mug(hand[0], hand[1] + 0.02, hand[2] + 0.1);
       }
       const h = hip + 1.6, brow = mix(hair, [30, 22, 20], 0.4), flush = mix(face, [206, 92, 76], 0.35);
@@ -131,6 +131,14 @@ export class Kit {
       else if (hat === 'cap') { k.tube(0, h + 0.12, 0, 0.36, 0.24, hatCol, { top: 0.8 }); k.ball(0, h + 0.36, 0, 0.3, 0.12, 0.3, hatCol); k.box(0, h + 0.15, 0.36, 0.42, 0.05, 0.22, hatCol, 0, 0, 0.15); }
       else if (hat === 'bonnet') { k.ball(0, h + 0.1, -0.1, 0.39, 0.39, 0.36, LINEN); for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; k.ball(Math.cos(a) * 0.35, h + 0.04 + Math.sin(a) * 0.36, 0.13, 0.075, 0.075, 0.06, [252, 246, 230]); } }
     }, scale);
+  }
+  upperArm(shoulder, elbow, coat) { this.ball(...shoulder, 0.19, 0.2, 0.2, coat); this.rod(shoulder, elbow, 0.165, 0.14, coat); this.ball(...elbow, 0.14, 0.14, 0.14, coat); }
+  /** From the elbow to the fingers, in a sleeve that is rolled up or turned back at the cuff. */
+  forearm(elbow, hand, coat, face, rolled, s) {
+    const along = f => elbow.map((q, i) => q + (hand[i] - q) * f), wrist = along(rolled ? 0.3 : 0.8);
+    this.rod(elbow, wrist, 0.14, 0.125, coat); if (rolled) this.rod(wrist, hand, 0.1, 0.085, face);
+    this.rod(along(rolled ? 0.18 : 0.66), wrist, 0.17, 0.18, mix(coat, ...(rolled ? [[255, 244, 222], 0.3] : [[30, 22, 26], 0.35])));
+    this.ball(...hand, 0.125, 0.12, 0.125, face); this.rod(hand, along(1.12), 0.1, 0.075, face, 6); this.ball(hand[0] - s * 0.1, hand[1] + 0.05, hand[2] + 0.04, 0.05, 0.05, 0.09, face);
   }
   mug(x, y, z) { this.tube(x, y, z, 0.17, 0.36, [170, 126, 78]); this.ball(x, y + 0.36, z, 0.17, 0.08, 0.17, [250, 244, 226]); return this; }
   candle(x, y, z, h = 0.5) { return this.tube(x, y, z, 0.09, h, [244, 234, 204]); }

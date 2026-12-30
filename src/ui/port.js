@@ -70,16 +70,16 @@ function tavernScene(p) {
     <button type="button" class="hotspot${state.tavSel === 'quests' ? ' active' : ''}" data-tav="quests" style="left:34%;top:15%;width:17%;height:31%;padding:0 0 4px">
       <span class="hs-label">${p.pirate ? 'Dirty Work' : 'Quests'}</span>
     </button>
-    <button type="button" class="hotspot${state.tavSel === 'bartender' ? ' active' : ''}" data-tav="bartender" style="left:2%;top:16%;width:30%;height:76%">
+    <button type="button" class="hotspot${state.tavSel === 'bartender' ? ' active' : ''}" data-tav="bartender" style="left:2%;top:16%;width:27%;height:76%">
       <span class="hs-label">${p.pirate ? 'Shady Fixer' : 'Bartender'}</span>
       <span class="hs-sub">${p.pirate ? 'Clear your bounty' : 'Charts & cove rumours'}</span>
     </button>
-    <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:34%;top:48%;width:32%;height:44%">
+    <button type="button" class="hotspot${state.tavSel === 'crew' ? ' active' : ''}" data-tav="crew" style="left:30%;top:48%;width:36%;height:44%">
       <span class="hs-label">${p.pirate ? 'Buccaneers' : 'Sailors'}</span>
       <span class="hs-sub">${looking ? `Hire crew, and a ${looking.role} ♪` : `Hire crew (${Math.floor(p.crewAvail)} available)`}</span>
     </button>
-    <button type="button" class="hotspot${state.tavSel === 'bard' ? ' active' : ''}" data-tav="bard" style="left:68%;top:16%;width:30%;height:76%">
-      <span class="hs-label">Tavern Bard ♪</span>
+    <button type="button" class="hotspot${state.tavSel === 'band' ? ' active' : ''}" data-tav="band" style="left:68%;top:16%;width:30%;height:76%">
+      <span class="hs-label">Tavern Band ♪</span>
       <span class="hs-sub">Click for another tune</span>
     </button>
   </div>`;
@@ -251,8 +251,8 @@ export function renderPortPanel() {
             <button data-act="rumour" data-k="rumour"></button>
           </div>
         </div>`;
-    } else if (state.tavSel === 'bard') {
-      drawer = `<h3>The Tavern Bard</h3>
+    } else if (state.tavSel === 'band') {
+      drawer = `<h3>The Tavern Band</h3>
         <div class="trade-row">
           <div class="sub" style="margin:0">Playing <b>${tavernTune(state.docked).title}</b> by the hearth. ${tavernTune(state.docked).about}</div>
           <div><button data-act="nextTune">Play another tune ♪</button></div>
@@ -501,7 +501,7 @@ panel.addEventListener('click', e => {
   const tEl = e.target.closest('[data-tav]');
   if (tEl) {
     state.tavSel = tEl.dataset.tav;
-    if (state.tavSel === 'bard') playTavern(state.docked, true);
+    if (state.tavSel === 'band') playTavern(state.docked, true);
     renderPortPanel();
     return;
   }
