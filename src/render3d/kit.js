@@ -118,13 +118,14 @@ export class Kit {
         k.ball(s * 0.125, h + 0.06, 0.3, 0.06, 0.05, 0.035, [250, 246, 238]); k.ball(s * 0.12, h + 0.058, 0.327, 0.032, 0.037, 0.02, [40, 30, 28]); k.box(s * 0.13, h + 0.13, 0.305, 0.13, 0.03, 0.04, brow, s * 0.25, s * 0.08);
       }
       k.box(0, h - 0.19, 0.31, 0.15, 0.03, 0.03, [150, 72, 62]);
-      k.ball(0, h + 0.1, -0.08, 0.35, 0.36, 0.33, hair); if (hat === 'none' || hat === 'cap') { k.ball(0.09, h + 0.27, 0.16, 0.22, 0.12, 0.18, hair); for (const s of [-1, 1]) k.box(s * 0.305, h - 0.1, 0.09, 0.05, 0.24, 0.1, hair); }
+      k.ball(0, h + 0.1, -0.08, 0.35, 0.36, 0.33, hair); if (hat === 'none') { k.ball(0.09, h + 0.27, 0.16, 0.22, 0.12, 0.18, hair); for (const s of [-1, 1]) k.box(s * 0.305, h - 0.1, 0.09, 0.05, 0.24, 0.1, hair); }
       if (skirt && hat !== 'bonnet') k.ball(0, h + 0.05, -0.4, 0.17, 0.19, 0.16, hair); // a bun
       if (hat === 'tricorn' && !skirt) { k.rod([0, h - 0.08, -0.36], [0, h - 0.62, -0.42], 0.09, 0.05, hair, 6); k.box(0, h - 0.2, -0.4, 0.2, 0.08, 0.06, [40, 34, 38]); } // a queue tied with ribbon
       if (beard) { k.ball(0, h - 0.24, 0.13, 0.25, 0.2, 0.2, hair); k.ball(0, h - 0.38, 0.17, 0.15, 0.15, 0.13, hair); for (const s of [-1, 1]) k.rod([0, h - 0.12, 0.35], [s * 0.15, h - 0.17, 0.29], 0.04, 0.02, hair, 5); }
       if (hat === 'tricorn') {
         const brim = [0, 1, 2].map(i => [Math.sin(i * TURN / 3) * 0.68, Math.cos(i * TURN / 3) * 0.68]); k.tube(0, h + 0.16, 0, 0.62, 0.05, hatCol, { n: 3, ry: 0 });
-        brim.forEach(([a, b], i) => { const [c, d] = brim[(i + 1) % 3], turn = Math.atan2(-(d - b), c - a), X = (a + c) / 2, Z = (b + d) / 2, long = Math.hypot(c - a, d - b); k.box(X * 0.9, h + 0.16, Z * 0.9, long * 0.94, 0.22, 0.06, hatCol, turn); k.box(X * 0.9, h + 0.37, Z * 0.9, long * 0.95, 0.045, 0.08, gentle ? BRASS : dark, turn); }); // a turned-up brim edged with braid k.ball(0, h + 0.27, -0.02, 0.35, 0.33, 0.35, hatCol);
+        brim.forEach(([a, b], i) => { const [c, d] = brim[(i + 1) % 3], turn = Math.atan2(-(d - b), c - a), X = (a + c) / 2, Z = (b + d) / 2, long = Math.hypot(c - a, d - b); k.box(X * 0.9, h + 0.16, Z * 0.9, long * 0.94, 0.22, 0.06, hatCol, turn); k.box(X * 0.9, h + 0.37, Z * 0.9, long * 0.95, 0.045, 0.08, gentle ? BRASS : dark, turn); }); // a turned-up brim edged with braid
+        k.ball(0, h + 0.27, -0.02, 0.35, 0.33, 0.35, hatCol);
       }
       else if (hat === 'scarf') { k.ball(0, h + 0.13, -0.01, 0.355, 0.32, 0.36, hatCol); k.box(0.1, h - 0.24, -0.38, 0.13, 0.36, 0.06, hatCol, 0, 0.25); k.box(-0.08, h - 0.2, -0.38, 0.12, 0.3, 0.06, hatCol, 0, -0.3); k.ball(0, h + 0.1, -0.36, 0.09, 0.08, 0.07, hatCol); k.tube(0, h + 0.13, 0, 0.358, 0.07, mix(hatCol, [255, 240, 214], 0.35), { n: 12 }); }
       else if (hat === 'cap') { k.tube(0, h + 0.12, 0, 0.36, 0.24, hatCol, { top: 0.8 }); k.ball(0, h + 0.36, 0, 0.3, 0.12, 0.3, hatCol); k.box(0, h + 0.15, 0.36, 0.42, 0.05, 0.22, hatCol, 0, 0, 0.15); }

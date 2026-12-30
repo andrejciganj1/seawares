@@ -151,7 +151,7 @@ Plain JavaScript modules, WebGL, Canvas 2D and Web Audio, with nothing to instal
 | `src/state.js` | Shared game state |
 | `src/world/` | Islands, ports, pathfinding, town plans (`town.js`), how ports grow (`growth.js`) and where goods are made from others (`industry.js`) |
 | `src/sim/` | Ships, combat, storms, AI, quests (`quests.js`), crew morale (`morale.js`), governing a port (`governor.js`) and the update loop |
-| `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` and `models.js` hold the colours and buildings every view shares |
+| `src/render/` | The chart's paper, the spyglass, the harbour screen and instruments. `style.js` holds the colours every view shares, `models.js` the buildings, `shipModels.js` the ships and `figures.js` the people, all made of the solids in `parts.js` |
 | `src/render3d/` | The world in 3D: sea, islands, towns and ships, the market, tavern and shipyard (`rooms.js`) and the sea chart on its table (`table.js`) |
 | `src/music/` | The tunes as notes (`songs.js`), the band that plays them (`player.js`) and which tune plays where (`index.js`) |
 | `src/ui/` | HUD and port screens |
