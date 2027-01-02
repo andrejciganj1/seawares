@@ -2,7 +2,7 @@
 
 **Trade, plunder, repeat.** A browser game about sailing between island ports, buying low, selling high, and deciding how honest to be about it.
 
-**[Play it in your browser](https://andrejciganj1.github.io/seawares/)** (needs a keyboard)
+**[Play it in your browser](https://seawares.gubitakvremena.com/)** (needs a keyboard)
 
 ![A prosperous port seen from the water, with its market, tavern and shipyard](assets/screenshot.jpg)
 
